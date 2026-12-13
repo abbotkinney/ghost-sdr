@@ -1,0 +1,46 @@
+# Ghost-SDR
+
+Ghost-SDR is the shared digital communications layer for RTT-Ping's Android
+and browser clients. It is separate from physical SDR drivers and from the
+RTT-Ping multi-site registry.
+
+## System boundary
+
+- **RTT-Ping**: radio-site discovery, endpoint health/capabilities, RF test
+  orchestration and measured RF/network diagnostics.
+- **Ghost-SDR**: identity, encrypted messaging, store-and-forward delivery,
+  peer discovery, routing and transport adapters.
+- **SDR agent**: runs at a radio site, owns hardware drivers and exposes a
+  narrow authenticated API. It must not accept arbitrary shell commands.
+- **Transports**: IP/WireGuard, Wi-Fi Aware, Bluetooth, and radio links are
+  adapters. WireGuard provides routed IP reachability, not SDR semantics.
+
+## Shared-core requirement
+
+Android and browser clients must use the same protocol definitions, canonical
+message encoding, identity model, replay protection rules and routing semantics.
+Platform-specific code belongs in adapters. The core must not depend on Android
+framework APIs, browser DOM APIs, or a live network connection.
+
+## Planned modules
+
+- `protocol/`: versioned wire formats, canonical encoding, framing and errors.
+- `identity/`: key lifecycle, peer identity and QR exchange.
+- `messaging/`: direct messages, group envelopes and delivery receipts.
+- `store-forward/`: encrypted durable outbox, retry and expiry.
+- `routing/`: peer registry, route selection, hop limits and loop prevention.
+- `transports/`: IP/WireGuard, Wi-Fi Aware, Bluetooth and radio adapters.
+- `integrations/nostr/`: real Nostr relay client and NIP-defined event handling.
+- `integrations/reticulum/`: optional Reticulum/LXMF bridge.
+
+## Current status
+
+This repository has been initialized with the architecture boundary only.
+The modules above are not yet implemented. Do not treat this README as evidence
+of working Nostr, Reticulum, Bluetooth mesh, Wi-Fi Aware mesh, RF, or offline
+messaging functionality.
+
+The first integration contract is documented in RTT-Ping at
+`protocol/remote_sdr_api.md`. The registry is metadata-only; a separate SDR
+agent and secure IQ streaming protocol are required before remote radio
+operation is real.
