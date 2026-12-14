@@ -26,9 +26,10 @@ Do not merge these formats or infer compatibility from the word "chirp":
 | RTT-Ping RF frame | 8 up-chirps + 2 down-chirps + encoded header symbol; 25-byte authenticated MAC frame in the documented implementation | RF ping/pong PHY and MAC; not the two-byte machine header |
 | Chirp Bridge | 13-byte `ChirpFrame` header; adapter registry; LED image frame exchange | Separate binary packet terminal and adapter ecosystem |
 | RP13 / RP13E | Existing constrained binary protocol/envelope families | Keep their assigned meanings and opcodes unchanged |
+| RP13E R-LINK CHIRP v2 | Experimental control record with 4-byte `CHP2` magic followed by a 2-byte schema version; canonical record is 78–350 bytes | Not a two-byte total header, not an acoustic/radio alphabet, and not automatically the user's separate two-byte machine frame |
 | Ghost codec bench attachment | Custom simulated CSS codec and IQ replay harness | Research prototype; not demonstrated interoperable with LoRa chips, RNode, Reticulum, or another radio standard |
 
-The two-byte machine header must not be replaced with the Chirp Bridge 13-byte header, the RTT-Ping MAC frame, or an RP13 header. Do not allocate or change radio opcodes as part of this work.
+The two-byte machine header must not be replaced with the Chirp Bridge 13-byte header, the RTT-Ping MAC frame, the RP13 header, or the RP13E R-LINK CHIRP v2 control record. The RP13E CHIRP v2 record found in `abbotkinney/rp13e` begins with `CHP2` (4 bytes) and a 2-byte schema version; it is a separate federation/control serialization. If the user's phrase “two-byte header” refers to that 2-byte schema-version field, the distinction needs to be confirmed before implementing a parser. Do not allocate or change radio opcodes as part of this work.
 
 ## 3. Signal families to learn
 
