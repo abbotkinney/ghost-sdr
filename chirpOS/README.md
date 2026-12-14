@@ -71,6 +71,8 @@ RP13 now has an independent Chirp Data Frame (CDF v1) profile for one-way binary
 
 See [CHIRP Laboratory MCP](docs/CHIRP-LAB-MCP.md) for the profile taxonomy and signal-processing pipeline. It keeps Ghost CHIRP, human-originated radio profiles, the user's two-byte machine CHIRP, RTT-Ping's RF frame, Chirp Bridge's 13-byte frame, and Reticulum/RNode as separate layers.
 
+The working directory and file ownership map are documented in [CHIRP OS / CHIRP Laboratory Project Index](PROJECT-INDEX.md). The executable laboratory is under `lab/`; its tests, synthetic CSS codec, binary UDP software loop, RTT-Ping receive adapter and IQ analysis path are described in [lab/README.md](lab/README.md).
+
 ## Status
 
-**Architecture scaffold.** This document establishes scope and boundaries. The adapter runtime, hardware inventory, SDR agent, radio drivers, boot image, and update system are not yet implemented. The CHIRP Laboratory MCP is specified but not yet implemented.
+**Partially implemented; not a complete radio operating system.** The CHIRP Laboratory registry, parser adapters, synthetic software CSS path, UDP echo, RTT-Ping receive adapter and capture-analysis derivation are implemented and covered by the current passing laboratory CI. The CHIRP Laboratory MCP document remains a specification, not a running MCP server. Hardware inventory, general adapter supervisor, deployable radio-node image, physical radio drivers and over-the-air interoperability are not established. The experimental CSS path is not a Semtech LoRa implementation.
