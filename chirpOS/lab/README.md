@@ -4,6 +4,10 @@ The lab separates signal acquisition, modem decoding, link framing, application 
 network transport, and semantic interpretation. A profile match is never inferred from
 language alone.
 
+## Research and protocol rationale
+
+See [CHIRP Research, Protocol Rationale, and Evidence Register](../docs/CHIRP-RESEARCH-AND-PROTOCOL-RATIONALE.md) for the source-backed comparison of acoustic tone modems, PCM/speech recognition, schema-driven binary decoding, LoRa CSS, optical signaling, current project boundaries, design decisions, security review questions, and the reference-vector plan. It distinguishes verified findings from proposals and unresolved questions.
+
 ## Implemented foundations
 
 - Language-neutral Unicode symbol tables with explicit unknown-symbol handling.
