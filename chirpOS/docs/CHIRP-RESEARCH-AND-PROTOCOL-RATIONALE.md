@@ -366,7 +366,9 @@ These are open because premature choices would create false certainty or unneces
 
 ## 13. Repository implementation status
 
-This document records the research baseline and design rationale. It does not claim that the proposed interchange record, transformation graph, all listed adapters, or any universal protocol have been implemented. The implementation status must be updated alongside code and tests.
+The initial research interchange model is implemented in `chirpOS/lab/interchange.py`. It preserves the native observation bytes, computes/verifies SHA-256, and records derived representations as hash-linked transformations. Initial machine-readable vectors and tests cover signed PCM byte interpretation, the documented OpenChirp tone-index formula, one declared Manchester convention, four-slot PPM indexing, unknown profile preservation, and derivation integrity.
+
+This is an archival/research model, not a transport wire protocol. The fixtures do not claim a complete OpenChirp Reed–Solomon message, standards-conformant LoRa PHY vector, optical hardware interoperability, authoritative RP13/Machine CHIRP packet, or RTT-Ping hardware capture. Those remain future work requiring authoritative specifications or reproducible captures. The implementation status must be updated alongside code and tests.
 
 Current implementation notes remain in:
 - `chirpOS/lab/README.md`
