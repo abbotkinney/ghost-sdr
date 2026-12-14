@@ -44,7 +44,7 @@ Install the optional DSP dependency and run the complete lab suite from the repo
 
 ```sh
 python -m pip install numpy
-python -m unittest chirpOS.lab.tests.test_registry chirpOS.lab.tests.test_decoders chirpOS.lab.tests.test_interchange chirpOS.lab.tests.test_ghost_css chirpOS.lab.tests.test_cf32_fixtures chirpOS.lab.tests.test_canoe_wire -v
+python -m unittest chirpOS.lab.tests.test_registry chirpOS.lab.tests.test_decoders chirpOS.lab.tests.test_interchange chirpOS.lab.tests.test_ghost_css chirpOS.lab.tests.test_cf32_fixtures chirpOS.lab.tests.test_canoe_wire chirpOS.lab.tests.test_cross_medium -v
 ```
 
 ## Research interchange and reference vectors
@@ -52,6 +52,21 @@ python -m unittest chirpOS.lab.tests.test_registry chirpOS.lab.tests.test_decode
 - `interchange.py` provides a version-1 archival observation/derivation model. It preserves original bytes, verifies SHA-256, and links derived outputs to their parent hashes. It is not a transport frame.
 - `tests/fixtures/reference_vectors.json` contains initial PCM, OpenChirp tone-index, Manchester, and four-slot PPM vectors. These are deliberately small and disclose their assumptions.
 - `tests/test_interchange.py` checks byte preservation, metadata, profile uncertainty, transformation provenance, and vector calculations.
+
+
+## Native binary and medium-adapter foundation
+
+- `native_frame.py` defines a 12-byte, big-endian Layer 1 envelope: magic, version, message type, node ID, session epoch, reserved byte, and payload length, followed by up to 255 payload bytes. It contains no PHY parameters.
+- `medium_adapter.py` defines immutable frame metadata and transformation records plus deterministic ideal-channel symbol-packing fixtures for CSS-shaped 10-bit symbols, acoustic tone indices, and optical slot indices.
+- These reference adapters prove reversible digital packing only. They are **not** LoRa CSS waveform modems, acoustic FSK/chirp transceivers, or optical OOK/PPM waveform implementations. IQ polarity labels are metadata in the CSS fixture, not a physical IQ conjugation or receiver validation.
+- `interchange.py` remains the archival observation/derivation record. Use it to preserve original bytes and link transformation outputs; do not create a second archival history in the adapter layer.
+- `tests/test_cross_medium.py` checks exact byte equality across the six ideal-channel reference profiles, malformed native frames, and symbol padding validation. These tests do not establish hardware interoperability or channel robustness.
+
+The canonical invariant for lossless digital adapters is:
+
+`decode(encode(native_bytes)) == native_bytes`
+
+Waveform generation, synchronization, CFO/TOA estimation, FEC, noise/channel models, and hardware acceptance remain separate future work with their own evidence and reference vectors.
 
 ## SF10 custom CSS reference implementation
 
