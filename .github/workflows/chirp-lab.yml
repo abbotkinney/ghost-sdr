@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "chirpOS/lab/**"
+      - "chirpOS/docs/CHIRP-CSS-REFERENCE-IMPLEMENTATION.md"
+      - "chirpOS/docs/CHIRP-NCAP-INTEROPERABILITY.md"
       - ".github/workflows/chirp-lab.yml"
   push:
     branches:
@@ -18,5 +20,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install DSP test dependency
+        run: python -m pip install --upgrade numpy
       - name: Run CHIRP Laboratory tests
-        run: python -m unittest chirpOS.lab.tests.test_registry chirpOS.lab.tests.test_decoders -v
+        run: >-
+          python -m unittest
+          chirpOS.lab.tests.test_registry
+          chirpOS.lab.tests.test_decoders
+          chirpOS.lab.tests.test_interchange
+          chirpOS.lab.tests.test_ghost_css
+          chirpOS.lab.tests.test_cf32_fixtures
+          -v

@@ -22,6 +22,8 @@ See [CHIRP Edge Gateway Architecture](../docs/CHIRP-EDGE-GATEWAY-ARCHITECTURE.md
 - Explicit external-decoder handoff records for JS8Call and M17; these do not claim to decode.
 - Machine CHIRP schema gate: refuses to parse until the authoritative two-byte schema is supplied.
 - Ghost codec injection boundary requiring matching codec and model/corpus identity.
+- Experimental SF10 custom-CSS reference detector with dual anchors and sub-bin peak interpolation.
+- Deterministic little-endian complex-float32 IQ fixture generator and SHA-256 manifest.
 
 ## Deliberate boundaries
 
@@ -30,16 +32,18 @@ See [CHIRP Edge Gateway Architecture](../docs/CHIRP-EDGE-GATEWAY-ARCHITECTURE.md
 - APRS is parsed above AX.25, not treated as a waveform.
 - JS8Call and M17 need their own compatible modem/protocol implementations.
 - SX126x packet mode transports payload bytes; it is not an arbitrary raw-IQ interface.
-- The supplied Ghost CSS benchmark is experimental and not interoperable LoRa by assumption.
+- The supplied Ghost CSS benchmark is a custom experimental profile, not interoperable LoRa by assumption.
 - Machine CHIRP's two-byte header is not guessed. The RP13-derived placeholder is not authoritative.
 - Nothing here transmits RF or controls radio hardware.
+- The current continuous detector scans integer sample starts; fractional-sample timing under realistic channel impairments remains unvalidated.
 
 ## Run tests
 
-From the repository root:
+Install the optional DSP dependency and run the complete lab suite from the repository root:
 
 ```sh
-python -m unittest chirpOS.lab.tests.test_registry chirpOS.lab.tests.test_decoders -v
+python -m pip install numpy
+python -m unittest chirpOS.lab.tests.test_registry chirpOS.lab.tests.test_decoders chirpOS.lab.tests.test_interchange chirpOS.lab.tests.test_ghost_css chirpOS.lab.tests.test_cf32_fixtures -v
 ```
 
 ## Research interchange and reference vectors
@@ -48,11 +52,21 @@ python -m unittest chirpOS.lab.tests.test_registry chirpOS.lab.tests.test_decode
 - `tests/fixtures/reference_vectors.json` contains initial PCM, OpenChirp tone-index, Manchester, and four-slot PPM vectors. These are deliberately small and disclose their assumptions.
 - `tests/test_interchange.py` checks byte preservation, metadata, profile uncertainty, transformation provenance, and vector calculations.
 
-Run the complete lab tests from the repository root:
+## SF10 custom CSS reference implementation
+
+See [Ghost CSS SF10 Reference Implementation](../docs/CHIRP-CSS-REFERENCE-IMPLEMENTATION.md) for the detector's scope, limitations, test coverage, and fixture generation instructions.
+
+Generate portable reference IQ files:
 
 ```sh
-python -m unittest chirpOS.lab.tests.test_registry chirpOS.lab.tests.test_decoders chirpOS.lab.tests.test_interchange -v
+python -m chirpOS.lab.tools.generate_cf32_fixtures --output-dir ./build/ghost-fixtures
 ```
+
+The generated files are synthetic test vectors, not captures from an RF device.
+
+## NCAP, TEDS, Canoe, and CoT
+
+See [CHIRP NCAP Interoperability](../docs/CHIRP-NCAP-INTEROPERABILITY.md). The NCAP uses one normalized observation model with optional Canoe, JSON, IEEE 1451, and CoT output adapters. The supplied compact TEDS TLV proposal is not treated as IEEE 1451.0-conformant; CoT remains optional and requires validated event semantics and location provenance.
 
 ## Decoder flow
 
