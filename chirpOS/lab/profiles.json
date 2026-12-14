@@ -7,95 +7,137 @@
       "name": "Linear Frequency Modulation",
       "family": "waveform",
       "layer": "physical",
-      "medium": ["iq", "acoustic"],
+      "medium": [
+        "iq",
+        "acoustic"
+      ],
       "status": "reference",
       "decoder": "not-provided",
       "description": "Frequency changes approximately linearly over time. Common in radar and ranging; not inherently a data alphabet.",
-      "references": ["https://www.mathworks.com/help/phased/ug/linear-fm-waveforms.html"]
+      "references": [
+        "https://www.mathworks.com/help/phased/ug/linear-fm-waveforms.html"
+      ]
     },
     {
       "id": "phy.css.generic",
       "name": "Generic Chirp Spread Spectrum",
       "family": "waveform",
       "layer": "physical",
-      "medium": ["iq"],
+      "medium": [
+        "iq"
+      ],
       "status": "reference",
       "decoder": "not-provided",
       "description": "A family of spread-spectrum systems using chirp signals. Parameters and symbol mappings are profile-specific.",
-      "references": ["https://www.semtech.com/products/wireless-rf/lora-connect/sx1262"]
+      "references": [
+        "https://www.semtech.com/products/wireless-rf/lora-connect/sx1262"
+      ]
     },
     {
       "id": "phy.lora-css.sx126x",
       "name": "Semtech LoRa CSS (SX126x)",
       "family": "waveform",
       "layer": "physical",
-      "medium": ["radio-packet", "iq"],
+      "medium": [
+        "radio-packet",
+        "iq"
+      ],
       "status": "reference",
-      "decoder": "external-modem-required",
+      "decoder": "packet-byte-adapter-only",
       "description": "LoRa modulation handled by compatible radio/modem. Packet-mode APIs deliver payload bytes; they are not arbitrary raw-IQ interfaces.",
-      "references": ["https://www.semtech.com/products/wireless-rf/lora-connect/sx1262"]
+      "references": [
+        "https://www.semtech.com/products/wireless-rf/lora-connect/sx1262"
+      ]
     },
     {
       "id": "human.morse.itu",
       "name": "International Morse Code",
       "family": "human",
       "layer": "application-encoding",
-      "medium": ["audio", "rf-envelope", "timing"],
+      "medium": [
+        "audio",
+        "rf-envelope",
+        "timing"
+      ],
       "status": "specification-available",
-      "decoder": "adapter-not-implemented",
+      "decoder": "implemented-run-timing-decoder",
       "description": "Human-originated character signaling. Timing acquisition and character decoding precede semantic interpretation.",
-      "references": ["https://www.itu.int/rec/R-REC-M.1677/en"]
+      "references": [
+        "https://www.itu.int/rec/R-REC-M.1677/en"
+      ]
     },
     {
       "id": "human.ax25",
       "name": "AX.25",
       "family": "human",
       "layer": "link",
-      "medium": ["packet-bytes", "kiss", "audio"],
+      "medium": [
+        "packet-bytes",
+        "kiss",
+        "audio"
+      ],
       "status": "specification-available",
-      "decoder": "adapter-not-implemented",
+      "decoder": "implemented-byte-frame-parser",
       "description": "Amateur packet-radio link protocol. Requires a compatible modem/TNC or decoded frame input.",
-      "references": ["https://files.tapr.org/tech_docs/AX25/AX25.2.2.pdf"]
+      "references": [
+        "https://files.tapr.org/tech_docs/AX25/AX25.2.2.pdf"
+      ]
     },
     {
       "id": "human.aprs",
       "name": "APRS",
       "family": "human",
       "layer": "application",
-      "medium": ["ax25-ui-payload"],
+      "medium": [
+        "ax25-ui-payload"
+      ],
       "status": "specification-available",
-      "decoder": "adapter-not-implemented",
+      "decoder": "implemented-payload-parser",
       "description": "Application payloads commonly carried in AX.25 UI frames; APRS is not a waveform.",
-      "references": ["https://www.aprs.org/doc/APRS101.PDF"]
+      "references": [
+        "https://www.aprs.org/doc/APRS101.PDF"
+      ]
     },
     {
       "id": "human.js8call",
       "name": "JS8Call",
       "family": "human",
       "layer": "modem-and-application",
-      "medium": ["audio", "iq"],
+      "medium": [
+        "audio",
+        "iq"
+      ],
       "status": "external-decoder-required",
-      "decoder": "external-project",
+      "decoder": "external-handoff-only",
       "description": "Weak-signal digital messaging. Use a compatible JS8Call decoder; do not treat it as generic LoRa CSS.",
-      "references": ["https://github.com/js8call/js8call"]
+      "references": [
+        "https://github.com/js8call/js8call"
+      ]
     },
     {
       "id": "human.m17",
       "name": "M17",
       "family": "human",
       "layer": "radio-protocol",
-      "medium": ["radio", "packet-bytes"],
+      "medium": [
+        "radio",
+        "packet-bytes"
+      ],
       "status": "specification-available",
-      "decoder": "adapter-not-implemented",
+      "decoder": "external-handoff-only",
       "description": "Open digital-radio protocol with physical, data-link and application layers.",
-      "references": ["https://spec.m17project.org/"]
+      "references": [
+        "https://spec.m17project.org/"
+      ]
     },
     {
       "id": "human.voice",
       "name": "Speech",
       "family": "human",
       "layer": "semantic-source",
-      "medium": ["audio"],
+      "medium": [
+        "audio"
+      ],
       "status": "external-decoder-required",
       "decoder": "speech-recognition-provider",
       "description": "Speech recognition produces a transcript; an LLM may interpret the transcript with uncertainty and provenance retained.",
@@ -106,7 +148,9 @@
       "name": "Machine CHIRP two-byte header",
       "family": "machine",
       "layer": "application",
-      "medium": ["packet-bytes"],
+      "medium": [
+        "packet-bytes"
+      ],
       "status": "schema-unverified",
       "decoder": "blocked-until-authoritative-schema",
       "description": "User-defined machine protocol. Preserve the two-byte header and its 0x01 fields. Do not infer field widths, byte order, opcodes, or semantics from the placeholder document.",
@@ -117,7 +161,9 @@
       "name": "RP13",
       "family": "machine",
       "layer": "application",
-      "medium": ["packet-bytes"],
+      "medium": [
+        "packet-bytes"
+      ],
       "status": "separate-protocol",
       "decoder": "separate-project",
       "description": "Existing compact binary protocol. Do not conflate its header/opcodes with Machine CHIRP.",
@@ -128,7 +174,9 @@
       "name": "Chirp Bridge frame",
       "family": "machine",
       "layer": "application",
-      "medium": ["packet-bytes"],
+      "medium": [
+        "packet-bytes"
+      ],
       "status": "separate-protocol",
       "decoder": "separate-project",
       "description": "Chirp Bridge's independent 13-byte frame. Not the two-byte Machine CHIRP header.",
@@ -139,9 +187,13 @@
       "name": "Ghost codec benchmark",
       "family": "ghost",
       "layer": "codec-and-experimental-phy",
-      "medium": ["text", "packet-bytes", "synthetic-iq"],
+      "medium": [
+        "text",
+        "packet-bytes",
+        "synthetic-iq"
+      ],
       "status": "experimental",
-      "decoder": "local-benchmark-not-integrated",
+      "decoder": "adapter-boundary-only",
       "description": "Supplied custom CSS simulation and text codec. Not proven interoperable with Semtech LoRa packet mode or SX126x devices.",
       "references": []
     },
@@ -150,33 +202,55 @@
       "name": "Reticulum",
       "family": "transport",
       "layer": "network",
-      "medium": ["rnode", "kiss", "serial", "tcp", "udp", "wifi", "ethernet"],
+      "medium": [
+        "rnode",
+        "kiss",
+        "serial",
+        "tcp",
+        "udp",
+        "wifi",
+        "ethernet"
+      ],
       "status": "external-integration",
       "decoder": "network-stack",
       "description": "Networking stack and interface abstraction, not a modulation or chirp alphabet.",
-      "references": ["https://reticulum.network/manual/interfaces", "https://reticulum.network/manual/hardware.html"]
+      "references": [
+        "https://reticulum.network/manual/interfaces",
+        "https://reticulum.network/manual/hardware.html"
+      ]
     },
     {
       "id": "transport.lxmf",
       "name": "LXMF",
       "family": "transport",
       "layer": "messaging",
-      "medium": ["reticulum"],
+      "medium": [
+        "reticulum"
+      ],
       "status": "external-integration",
       "decoder": "network-stack",
       "description": "Messaging and delivery protocol over Reticulum; distinct from LoRa PHY and application-specific payload encodings.",
-      "references": ["https://reticulum.network/manual/software"]
+      "references": [
+        "https://reticulum.network/manual/software"
+      ]
     },
     {
       "id": "transport.rnode",
       "name": "RNode",
       "family": "transport",
       "layer": "radio-interface",
-      "medium": ["serial", "tcp", "ble"],
+      "medium": [
+        "serial",
+        "tcp",
+        "ble"
+      ],
       "status": "external-integration",
       "decoder": "external-firmware-and-interface",
       "description": "Radio interface for supported hardware; commonly uses LoRa modulation. Not an arbitrary raw-IQ injection path.",
-      "references": ["https://reticulum.network/manual/hardware.html", "https://reticulum.network/manual/interfaces"]
+      "references": [
+        "https://reticulum.network/manual/hardware.html",
+        "https://reticulum.network/manual/interfaces"
+      ]
     }
   ]
 }

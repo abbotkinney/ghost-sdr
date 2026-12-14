@@ -1,53 +1,50 @@
-# CHIRP Laboratory registry
+# CHIRP Laboratory
 
-This is the first executable registry layer for Ghost-SDR's CHIRP Laboratory.
-It uses only the Python standard library.
+The lab separates signal acquisition, modem decoding, link framing, application payloads,
+network transport, and semantic interpretation. A profile match is never inferred from
+language alone.
 
-## What it does
+## Implemented foundations
 
-- Catalogues waveform, human protocol, machine format, Ghost codec and transport profiles.
-- Distinguishes physical, link, application, network and semantic layers.
-- Records whether a decoder exists, is external, is experimental, or is blocked.
-- Provides explicit profile lookup and metadata-only candidate filtering.
-- Preserves UNKNOWN and AMBIGUOUS outcomes.
+- Language-neutral Unicode symbol tables with explicit unknown-symbol handling.
+- Receive-side Morse decoder for measured mark/space runs (not raw audio DSP).
+- AX.25 frame parser for already-demodulated bytes and KISS-unwrapped frames.
+- APRS text payload parser for validated AX.25 UI information fields.
+- LoRa packet-mode byte adapter with explicit payload limits and metadata.
+- Explicit external-decoder handoff records for JS8Call and M17; these do not claim to decode.
+- Machine CHIRP schema gate: refuses to parse until the authoritative two-byte schema is supplied.
+- Ghost codec injection boundary requiring matching codec and model/corpus identity.
 
-## What it deliberately does not do
+## Deliberate boundaries
 
-- It does not claim to demodulate IQ or audio.
-- It does not implement Morse, AX.25, APRS, JS8Call, M17 or LoRa decoders yet.
-- It does not guess the Machine CHIRP two-byte schema. Its decoder remains blocked until the authoritative definition and vectors are imported.
-- It does not treat Reticulum, RNode, APRS or LoRa as interchangeable layers.
-- It does not transmit RF.
+- Morse timing decode is not audio filtering, tone detection, or RF reception.
+- AX.25 parsing is not AFSK/GFSK demodulation; FCS is checked when requested.
+- APRS is parsed above AX.25, not treated as a waveform.
+- JS8Call and M17 need their own compatible modem/protocol implementations.
+- SX126x packet mode transports payload bytes; it is not an arbitrary raw-IQ interface.
+- The supplied Ghost CSS benchmark is experimental and not interoperable LoRa by assumption.
+- Machine CHIRP's two-byte header is not guessed. The RP13-derived placeholder is not authoritative.
+- Nothing here transmits RF or controls radio hardware.
 
 ## Run tests
 
 From the repository root:
 
 ```sh
-python -m unittest chirpOS.lab.tests.test_registry -v
+python -m unittest chirpOS.lab.tests.test_registry chirpOS.lab.tests.test_decoders -v
 ```
 
-## Registry API
+## Decoder flow
 
-```python
-from chirpOS.lab import load_default_registry
+1. Identify the input representation and physical/modem profile.
+2. Decode timing/audio/IQ with a profile-specific modem where applicable.
+3. Validate link framing (for example AX.25 FCS).
+4. Parse the application payload (for example APRS).
+5. Pass decoded text or structured fields to semantic interpretation with provenance.
+6. Preserve raw bytes, profile ID, validation status, timestamps and warnings.
 
-registry = load_default_registry()
-profile = registry.get("human.morse.itu")
-print(profile.name, profile.layer)
+## Machine CHIRP
 
-# This is advisory metadata filtering, not signal recognition.
-print(registry.metadata_candidates(medium="audio"))
-```
-
-## First decoder integration order
-
-1. Implement a Morse receive decoder against labelled audio fixtures and ITU-R M.1677-1.
-2. Add AX.25 frame parsing for already-demodulated/KISS input; keep modem decoding separate.
-3. Add APRS payload parsing above AX.25.
-4. Integrate JS8Call and M17 through their own compatible implementations or documented APIs.
-5. Add LoRa packet-mode transport through an adapter; do not pretend packet-mode SX126x exposes arbitrary raw IQ.
-6. Add the Ghost codec benchmark as a separate byte codec, then test it over simulated packet payloads.
-7. Import the authoritative Machine CHIRP header definition before implementing its parser.
-
-Decoder adapters must return raw input, validation status, profile identity and warnings. A failed or uncertain decode must never be silently reclassified as another protocol.
+The parser remains intentionally blocked until the authoritative two-byte header
+definition and golden packet vectors are imported. No field widths, endianness,
+opcode meanings, or 0x01 field semantics are invented here.
