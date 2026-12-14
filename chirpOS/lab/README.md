@@ -8,6 +8,10 @@ language alone.
 
 See [CHIRP Research, Protocol Rationale, and Evidence Register](../docs/CHIRP-RESEARCH-AND-PROTOCOL-RATIONALE.md) for the source-backed comparison of acoustic tone modems, PCM/speech recognition, schema-driven binary decoding, LoRa CSS, optical signaling, current project boundaries, design decisions, security review questions, and the reference-vector plan. It distinguishes verified findings from proposals and unresolved questions.
 
+## Local-first edge gateway architecture
+
+See [CHIRP Edge Gateway Architecture](../docs/CHIRP-EDGE-GATEWAY-ARCHITECTURE.md) for the decision to terminate compact radio messages at a local gateway, expose them to Canoe over a local browser API, and keep WireGuard as optional backhaul. This is an architecture contract; it does not claim the gateway or RF path is implemented yet.
+
 ## Implemented foundations
 
 - Language-neutral Unicode symbol tables with explicit unknown-symbol handling.
