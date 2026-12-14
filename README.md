@@ -54,3 +54,5 @@ The first integration contract is documented in RTT-Ping at
 `protocol/remote_sdr_api.md`. The registry is metadata-only; a separate SDR
 agent and secure IQ streaming protocol are required before remote radio
 operation is real.
+
+- [CHIRP Laboratory implementation](chirpOS/lab/README.md) — executable profile registry, symbol tables and receive/parser adapters.
