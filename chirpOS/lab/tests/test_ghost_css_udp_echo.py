@@ -17,7 +17,7 @@ class GhostCssUdpEchoTests(unittest.TestCase):
             echoed, peer = client.recvfrom(1201)
             self.assertEqual(echoed, frame)
             self.assertEqual(result.frame_bytes, len(frame))
-            self.assertEqual(result.peer, peer)
+            self.assertEqual(result.peer, client.getsockname())
             self.assertGreater(result.waveform_samples, 0)
 
 
