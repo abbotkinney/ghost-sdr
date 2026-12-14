@@ -26,6 +26,14 @@ class NativeFrameTests(unittest.TestCase):
                 with self.assertRaises(NativeFrameError):
                     NativeFrame.from_bytes(candidate)
 
+    def test_rejects_boolean_integer_fields(self):
+        with self.assertRaises(NativeFrameError):
+            NativeFrame(NativeMessageType.TELEMETRY_SHORT, True, 1, b"")
+        with self.assertRaises(NativeFrameError):
+            NativeFrame(NativeMessageType.TELEMETRY_SHORT, 1, True, b"")
+        with self.assertRaises(NativeFrameError):
+            NativeFrame(True, 1, 1, b"")
+
     def test_rejects_unknown_type_as_native_frame_error(self):
         raw = bytearray(VECTOR_TELEMETRY.to_bytes())
         raw[2:4] = b"\xff\xff"
@@ -44,7 +52,7 @@ class CrossMediumEquivalenceTests(unittest.TestCase):
             VECTOR_TELEMETRY.to_bytes(), VECTOR_COMMAND.to_bytes(),
             NativeFrame(NativeMessageType.TEDS_CAPABILITY, 0xffff, 0x12345678,
                         bytes(range(32))).to_bytes(),
-            bytes(range(256))[:255],
+            bytes(range(256)) + bytes(range(11)),  # 267-byte maximum native frame
         )
         for original in vectors:
             for adapter in adapters:
@@ -56,6 +64,15 @@ class CrossMediumEquivalenceTests(unittest.TestCase):
                     self.assertEqual(record.original_sha256, record.recovered_sha256)
                     self.assertTrue(record.hash_match)
                     self.assertTrue(frame.data)
+
+    def test_frame_metadata_is_recursively_immutable(self):
+        frame = MediumFrame("test", "profile", "symbols", (1,),
+                            metadata={"nested": {"items": [1, 2]}})
+        with self.assertRaises(TypeError):
+            frame.metadata["new"] = "value"
+        with self.assertRaises(TypeError):
+            frame.metadata["nested"]["new"] = "value"
+        self.assertEqual(frame.metadata["nested"]["items"], (1, 2))
 
     def test_iq_polarity_metadata_does_not_change_native_bytes(self):
         native = VECTOR_COMMAND.to_bytes()
