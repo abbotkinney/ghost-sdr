@@ -25,7 +25,7 @@ chirpOS is the hardware-facing layer for bringing radio devices, SDRs, concentra
 
 ## Initial module layout
 
-- `adapters/` — common adapter contract and hardware-specific implementations.
+- `adapters/` — common adapter contract and hardware-specific implementations. See [packet transport contract](adapters/packet-transport-contract.md) for the optional RP13 CDF one-way data path.
 - `inventory/` — read-only device discovery and capability reporting.
 - `runtime/` — worker lifecycle, health, resource budgets, and recovery.
 - `radio/` — radio/concentrator abstractions; no unverified hardware assumptions.
@@ -62,6 +62,10 @@ chirpOS should integrate with Ghost-SDR through the SDR-agent and adapter contra
 - Assuming a detected radio is authorized for transmission.
 - Exposing arbitrary shell commands through the SDR agent.
 - Claiming GatewayOS or hardware compatibility before testing the exact host, driver, and device combination.
+
+## Experimental CDF packet integration
+
+RP13 now has an independent Chirp Data Frame (CDF v1) profile for one-way binary data, plus a bounded fragment reassembler and a UDP reference adapter. chirpOS may expose the same packet interface for radio hardware, but CDF is not the Ghost-SDR identity or encrypted messaging protocol. The adapter contract is documented separately; no radio driver or hardware transmission is claimed as implemented.
 
 ## Status
 
