@@ -36,7 +36,7 @@ class InterchangeTests(unittest.TestCase):
             for index in vector["symbol_indices"]
         ]
         self.assertAlmostEqual(frequencies[0], 1760.0)
-        self.assertAlmostEqual(frequencies[1], 1864.0, delta=0.1)
+        self.assertAlmostEqual(frequencies[1], 1864.6550736, delta=0.001)
         self.assertGreater(frequencies[-1], frequencies[0])
         self.assertEqual(vector["symbol_duration_ms"], 85)
 
