@@ -45,7 +45,7 @@ Install the optional DSP dependency and run the complete lab suite from the repo
 
 ```sh
 python -m pip install numpy
-python -m unittest chirpOS.lab.tests.test_registry chirpOS.lab.tests.test_decoders chirpOS.lab.tests.test_interchange chirpOS.lab.tests.test_ghost_css chirpOS.lab.tests.test_cf32_fixtures chirpOS.lab.tests.test_canoe_wire chirpOS.lab.tests.test_cross_medium chirpOS.lab.tests.test_rtt_ping_adapter -v
+python -m unittest chirpOS.lab.tests.test_registry chirpOS.lab.tests.test_decoders chirpOS.lab.tests.test_interchange chirpOS.lab.tests.test_ghost_css chirpOS.lab.tests.test_ghost_css_codec chirpOS.lab.tests.test_ghost_css_udp_echo chirpOS.lab.tests.test_rtt_ping_css chirpOS.lab.tests.test_udp_frame_link chirpOS.lab.tests.test_cf32_fixtures chirpOS.lab.tests.test_canoe_wire chirpOS.lab.tests.test_cross_medium chirpOS.lab.tests.test_rtt_ping_adapter -v
 ```
 
 ## Research interchange and reference vectors
@@ -101,6 +101,49 @@ The client is an adapter library, not the missing long-running Ghost-SDR Node
 Runtime. A future runtime can own its lifecycle, multi-site registry mapping,
 reverse-pointer resolution, and local browser event API while reusing this
 client and the existing Site Agent.
+
+## Integrated RTT-Ping -> Ghost-SDR analysis path
+
+The existing Site Agent client and the experimental DSP bridge now compose
+without replacing the native observation:
+
+~~~python
+from chirpOS.lab.adapters.rtt_ping import RttPingAgentClient
+from chirpOS.lab.dsp.rtt_ping_css import analyze_observation
+
+agent = RttPingAgentClient(site_agent_url, site_agent_token)
+observation = agent.capture_iq(duration_s=5.0, site_id="site-a")
+record, detections = analyze_observation(observation)
+assert record.verify()
+~~~
+
+The CU8 bytes are converted to normalized complex samples for the experimental
+SF10 detector. The original NativeObservation.raw_data remains unchanged;
+the GSD1 detection record is attached as a separate SHA-256-linked
+Derivation. GSD1 is an 8-byte big-endian header (magic, version, count)
+followed by fixed 20-byte records (sample offset, two 10-bit symbols, CFO,
+timing and peak/median ratio). It is an analysis result, not a wire protocol.
+
+A real capture is not assumed to contain Ghost CSS. No detection is a valid
+result. The current detector's SF10 anchors and timing assumptions are
+experimental; this path has not been validated against a physical radio,
+multipath, arbitrary sample-clock offset, or an over-the-air channel.
+
+## Chirp Bridge UDP software loop
+
+- transports/udp_link.py sends and receives opaque Chirp Bridge datagrams
+  without rewriting their 13-byte header or adding JSON.
+- dsp/ghost_css_codec.py encodes an opaque 13–4096 byte frame into the
+  GCS1 big-endian length/CRC envelope, groups five bytes into four 10-bit
+  symbols, and synthesizes two SF10 bursts per group.
+- transports/ghost_css_udp_echo.py receives one datagram, runs the GCS1
+  synthetic encode/decode path, checks byte equality, and returns the original
+  frame to the sender. It binds to loopback by default; non-loopback binding
+  requires an exact --peer host:port allowlist.
+
+This is a software-only modulation loop. It does not implement Semtech LoRa,
+an SX1262 driver, RF transmission, or a real radio channel. UDP itself is not
+cryptographically authenticated; use loopback or a trusted network.
 
 ## Canoe binary API
 
