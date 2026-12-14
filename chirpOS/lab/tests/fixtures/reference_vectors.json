@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "scope": "research reference vectors; not a transport wire format",
+  "vectors": [
+    {
+      "id": "pcm-s16le-basic-001",
+      "kind": "native-observation",
+      "native_format": "audio.pcm.s16le",
+      "native_parameters": {"sample_rate_hz": 8000, "channels": 1, "sample_width_bits": 16, "endianness": "little"},
+      "raw_hex": "0000ffff0001ff7f0080",
+      "expected_samples_signed": [0, -1, 256, 32767, -32768],
+      "notes": "Five signed 16-bit little-endian samples. The bytes, not the decoded integer list, are authoritative."
+    },
+    {
+      "id": "openchirp-tone-index-001",
+      "kind": "profile-mapping",
+      "profile": "cawfree.openchirp.acoustic",
+      "symbol_indices": [0, 1, 2, 31],
+      "base_frequency_hz": 1760.0,
+      "semitone_ratio": 1.05946311,
+      "symbol_duration_ms": 85,
+      "notes": "Tests the documented index-to-tone formula only; it is not a complete encoded message or Reed-Solomon codeword."
+    },
+    {
+      "id": "optical-manchester-001",
+      "kind": "line-code-vector",
+      "profile": "optical.manchester.basic",
+      "input_bits": "0101",
+      "encoded_half_bits": "01100110",
+      "convention": "0 -> 01; 1 -> 10",
+      "notes": "One explicitly declared Manchester convention. Other standards/profiles may use the opposite polarity."
+    },
+    {
+      "id": "optical-ppm-4slot-001",
+      "kind": "pulse-position-vector",
+      "profile": "optical.ppm.4slot",
+      "slot_count": 4,
+      "slot_index_zero_based": 2,
+      "encoded_bits": "10",
+      "notes": "Four slots represent two bits; this vector fixes zero-based slot indexing and does not specify physical pulse width or guard time."
+    }
+  ]
+}
