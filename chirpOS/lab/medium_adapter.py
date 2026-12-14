@@ -127,15 +127,20 @@ def _symbols_to_bytes(symbols: tuple[int, ...], bits_per_symbol: int) -> bytes:
     for symbol in symbols:
         value = (value << bits_per_symbol) | symbol
     total_bits = len(symbols) * bits_per_symbol
-    pad_bits = total_bits % 8
+    if total_bits < 16:
+        raise ValueError("missing uint16 length prefix")
+
+    # Read the prefix before removing padding. Padding can span a whole byte
+    # (or more generally bits_per_symbol - 1 bits), so total_bits % 8 is
+    # not a reliable way to infer its length.
+    declared_length = (value >> (total_bits - 16)) & 0xFFFF
+    expected_bits = (2 + declared_length) * 8
+    pad_bits = total_bits - expected_bits
+    if pad_bits < 0 or pad_bits >= bits_per_symbol:
+        raise ValueError("symbol stream length does not match embedded byte length")
     if pad_bits and value & ((1 << pad_bits) - 1):
         raise ValueError("non-zero trailing pad bits")
-    raw = (value >> pad_bits).to_bytes(total_bits // 8, "big")
-    if len(raw) < 2:
-        raise ValueError("missing uint16 length prefix")
-    expected = 2 + int.from_bytes(raw[:2], "big")
-    if len(raw) != expected:
-        raise ValueError("symbol stream length does not match embedded byte length")
+    raw = (value >> pad_bits).to_bytes(2 + declared_length, "big")
     return raw[2:]
 
 
