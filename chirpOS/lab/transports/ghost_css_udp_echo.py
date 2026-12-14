@@ -14,7 +14,6 @@ from dataclasses import dataclass
 from chirpOS.lab.dsp.ghost_css_codec import decode_stream, encode_frame
 from chirpOS.lab.transports.udp_link import (
     MAX_DATAGRAM_BYTES,
-    MIN_FRAME_BYTES,
     UdpFrameError,
     validate_frame,
 )
@@ -55,7 +54,7 @@ def serve(
     allowed_peer: tuple[str, int] | None = None,
 ) -> None:
     """Run the local software-only UDP echo service indefinitely."""
-    if host not in {"127.0.0.1", "localhost", "::1"} and allowed_peer is None:
+    if host not in {"127.0.0.1", "localhost"} and allowed_peer is None:
         raise ValueError("non-loopback Ghost CSS UDP bind requires --peer host:port")
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.bind((host, port))
