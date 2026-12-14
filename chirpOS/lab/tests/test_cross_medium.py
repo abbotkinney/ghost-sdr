@@ -68,8 +68,8 @@ class CrossMediumEquivalenceTests(unittest.TestCase):
         self.assertEqual(CSSReferenceAdapter("4up").decode(all_up)[0], native)
 
     def test_rejects_nonzero_padding_and_bad_symbols(self):
-        # One bit per symbol: 9-bit length prefix + payload is byte-aligned only
-        adapter = OpticalReferenceAdapter("ook")
+        # SF10 packing leaves unused low bits in the final symbol for this vector.
+        adapter = CSSReferenceAdapter("4up")
         frame = adapter.encode(b"x")
         bad = MediumFrame(frame.medium, frame.phy_profile, frame.representation,
                           frame.data[:-1] + (frame.data[-1] ^ 1,),
