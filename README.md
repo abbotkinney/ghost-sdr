@@ -33,6 +33,17 @@ framework APIs, browser DOM APIs, or a live network connection.
 - `integrations/nostr/`: real Nostr relay client and NIP-defined event handling.
 - `integrations/reticulum/`: optional Reticulum/LXMF bridge.
 
+## MCP interfaces
+
+- [Ghost Connect MCP](docs/GHOST-CONNECT-MCP.md) — simple device discovery,
+  connection, messaging, object transfer and delivery status.
+- [CHIRP Laboratory MCP](chirpOS/docs/CHIRP-LAB-MCP.md) — signal-family
+  classification, Ghost codec, human-origin radio profiles and object decoding.
+
+These are architecture contracts. The MCP servers and underlying Ghost-SDR
+runtime are not yet implemented; do not treat the specifications as evidence
+of working device connectivity or radio operation.
+
 ## Current status
 
 This repository has been initialized with the architecture boundary only.
