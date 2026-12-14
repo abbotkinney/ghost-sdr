@@ -37,19 +37,21 @@ class NativeFrame:
     reserved: int = 0
 
     def __post_init__(self) -> None:
+        if isinstance(self.msg_type, bool) or not isinstance(self.msg_type, int):
+            raise NativeFrameError("msg_type must be an integer message type")
         try:
             normalized_type = NativeMessageType(self.msg_type)
-        except (TypeError, ValueError) as exc:
+        except ValueError as exc:
             raise NativeFrameError(f"Unknown message type: {self.msg_type!r}") from exc
         object.__setattr__(self, "msg_type", normalized_type)
-        if self.version != NATIVE_VERSION:
+        if isinstance(self.version, bool) or not isinstance(self.version, int) or self.version != NATIVE_VERSION:
             raise NativeFrameError(f"Unsupported version: {self.version}")
-        if not isinstance(self.node_id, int) or not 0 <= self.node_id <= 0xFFFF:
+        if isinstance(self.node_id, bool) or not isinstance(self.node_id, int) or not 0 <= self.node_id <= 0xFFFF:
             raise NativeFrameError("node_id must fit uint16")
-        if not isinstance(self.session_epoch, int) or not 0 <= self.session_epoch <= 0xFFFFFFFF:
+        if isinstance(self.session_epoch, bool) or not isinstance(self.session_epoch, int) or not 0 <= self.session_epoch <= 0xFFFFFFFF:
             raise NativeFrameError("session_epoch must fit uint32")
-        if self.reserved != 0:
-            raise NativeFrameError("reserved byte must be zero")
+        if isinstance(self.reserved, bool) or not isinstance(self.reserved, int) or self.reserved != 0:
+            raise NativeFrameError("reserved byte must be integer zero")
         if not isinstance(self.payload, bytes) or len(self.payload) > MAX_PAYLOAD_BYTES:
             raise NativeFrameError("payload must be bytes of length 0..255")
 
