@@ -30,4 +30,5 @@ jobs:
           chirpOS.lab.tests.test_interchange
           chirpOS.lab.tests.test_ghost_css
           chirpOS.lab.tests.test_cf32_fixtures
+          chirpOS.lab.tests.test_canoe_wire
           -v

@@ -24,6 +24,7 @@ See [CHIRP Edge Gateway Architecture](../docs/CHIRP-EDGE-GATEWAY-ARCHITECTURE.md
 - Ghost codec injection boundary requiring matching codec and model/corpus identity.
 - Experimental SF10 custom-CSS reference detector with dual anchors and sub-bin peak interpolation.
 - Deterministic little-endian complex-float32 IQ fixture generator and SHA-256 manifest.
+- Version-1 Canoe binary observation packer/parser for the local WebSocket API.
 
 ## Deliberate boundaries
 
@@ -43,7 +44,7 @@ Install the optional DSP dependency and run the complete lab suite from the repo
 
 ```sh
 python -m pip install numpy
-python -m unittest chirpOS.lab.tests.test_registry chirpOS.lab.tests.test_decoders chirpOS.lab.tests.test_interchange chirpOS.lab.tests.test_ghost_css chirpOS.lab.tests.test_cf32_fixtures -v
+python -m unittest chirpOS.lab.tests.test_registry chirpOS.lab.tests.test_decoders chirpOS.lab.tests.test_interchange chirpOS.lab.tests.test_ghost_css chirpOS.lab.tests.test_cf32_fixtures chirpOS.lab.tests.test_canoe_wire -v
 ```
 
 ## Research interchange and reference vectors
@@ -63,6 +64,10 @@ python -m chirpOS.lab.tools.generate_cf32_fixtures --output-dir ./build/ghost-fi
 ```
 
 The generated files are synthetic test vectors, not captures from an RF device.
+
+## Canoe binary API
+
+`canoe_wire.py` defines the 20-byte big-endian 0x01 observation header and strict pack/unpack validation. CFO is signed 32-bit; PSR is unsigned 16-bit. This is a local application API envelope, not an RF frame or an active WebSocket server.
 
 ## NCAP, TEDS, Canoe, and CoT
 
