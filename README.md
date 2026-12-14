@@ -56,3 +56,7 @@ agent and secure IQ streaming protocol are required before remote radio
 operation is real.
 
 - [CHIRP Laboratory implementation](chirpOS/lab/README.md) — executable profile registry, symbol tables and receive/parser adapters.
+
+## Canonical CHIRP OS layout
+
+The CHIRP OS and CHIRP Laboratory directory map, authoritative file locations, integrated software path, and preserved alternate implementations are documented in [chirpOS/PROJECT-INDEX.md](chirpOS/PROJECT-INDEX.md). The historical PR #5 alternate model is preserved under [chirpOS/archive/](chirpOS/archive/).
