@@ -25,6 +25,7 @@ See [CHIRP Edge Gateway Architecture](../docs/CHIRP-EDGE-GATEWAY-ARCHITECTURE.md
 - Experimental SF10 custom-CSS reference detector with dual anchors and sub-bin peak interpolation.
 - Deterministic little-endian complex-float32 IQ fixture generator and SHA-256 manifest.
 - Version-1 Canoe binary observation packer/parser for the local WebSocket API.
+- RTT-Ping Site Agent receive adapter for bounded CU8 IQ capture; preserves native bytes and labels hardware-originated data as `captured`.
 
 ## Deliberate boundaries
 
@@ -44,7 +45,7 @@ Install the optional DSP dependency and run the complete lab suite from the repo
 
 ```sh
 python -m pip install numpy
-python -m unittest chirpOS.lab.tests.test_registry chirpOS.lab.tests.test_decoders chirpOS.lab.tests.test_interchange chirpOS.lab.tests.test_ghost_css chirpOS.lab.tests.test_cf32_fixtures chirpOS.lab.tests.test_canoe_wire chirpOS.lab.tests.test_cross_medium -v
+python -m unittest chirpOS.lab.tests.test_registry chirpOS.lab.tests.test_decoders chirpOS.lab.tests.test_interchange chirpOS.lab.tests.test_ghost_css chirpOS.lab.tests.test_cf32_fixtures chirpOS.lab.tests.test_canoe_wire chirpOS.lab.tests.test_cross_medium chirpOS.lab.tests.test_rtt_ping_adapter -v
 ```
 
 ## Research interchange and reference vectors
@@ -81,6 +82,25 @@ python -m chirpOS.lab.tools.generate_cf32_fixtures --output-dir ./build/ghost-fi
 ```
 
 The generated files are synthetic test vectors, not captures from an RF device.
+
+## RTT-Ping Site Agent adapter
+
+`adapters/rtt_ping.py` is a standard-library client for the existing
+`rtt-ping/remote-sdr/agent.py` API. It reads capabilities/status, creates a
+bounded receive-only IQ session, streams CU8 bytes, and wraps the exact bytes
+in the existing `NativeObservation` record with frequency, sample rate,
+session metadata, SHA-256 integrity, and `provenance.kind = captured`.
+
+This adapter does not implement a second PHY, modify RTT-Ping's authenticated
+25-byte RF frame, invoke RF transmit, or turn synthetic IQ into a hardware
+capture. It requires the site-agent bearer token supplied by the local runtime;
+credentials are not written into observation records. HTTP is accepted only
+for loopback development; remote site-agent URLs must use HTTPS.
+
+The client is an adapter library, not the missing long-running Ghost-SDR Node
+Runtime. A future runtime can own its lifecycle, multi-site registry mapping,
+reverse-pointer resolution, and local browser event API while reusing this
+client and the existing Site Agent.
 
 ## Canoe binary API
 
