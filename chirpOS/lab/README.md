@@ -57,10 +57,10 @@ python -m unittest chirpOS.lab.tests.test_registry chirpOS.lab.tests.test_decode
 ## Native binary and medium-adapter foundation
 
 - `native_frame.py` defines a 12-byte, big-endian Layer 1 envelope: magic, version, message type, node ID, session epoch, reserved byte, and payload length, followed by up to 255 payload bytes. It contains no PHY parameters.
-- `medium_adapter.py` defines immutable frame metadata and transformation records plus deterministic ideal-channel symbol-packing fixtures for CSS-shaped 10-bit symbols, acoustic tone indices, and optical slot indices.
+- `medium_adapter.py` defines immutable frame metadata and transformation records plus deterministic ideal-channel symbol-packing fixtures for CSS-shaped 10-bit symbols, acoustic tone indices, and optical slot indices. Its internal length prefix is uint16 so it can carry the maximum 267-byte Layer 1 frame; that prefix is adapter framing, not part of the native frame.
 - These reference adapters prove reversible digital packing only. They are **not** LoRa CSS waveform modems, acoustic FSK/chirp transceivers, or optical OOK/PPM waveform implementations. IQ polarity labels are metadata in the CSS fixture, not a physical IQ conjugation or receiver validation.
 - `interchange.py` remains the archival observation/derivation record. Use it to preserve original bytes and link transformation outputs; do not create a second archival history in the adapter layer.
-- `tests/test_cross_medium.py` checks exact byte equality across the six ideal-channel reference profiles, malformed native frames, and symbol padding validation. These tests do not establish hardware interoperability or channel robustness.
+- `tests/test_cross_medium.py` checks exact byte equality across the six ideal-channel reference profiles (including 267-byte inputs), malformed native frames, recursive metadata immutability, and symbol padding validation. The recorded source digest is a consistency claim carried with the reference frame, not authenticated provenance. These tests do not establish hardware interoperability or channel robustness.
 
 The canonical invariant for lossless digital adapters is:
 
