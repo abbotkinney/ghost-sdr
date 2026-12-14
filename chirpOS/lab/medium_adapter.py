@@ -15,6 +15,20 @@ from types import MappingProxyType
 from typing import Any, Mapping
 
 
+MAX_ADAPTER_BYTES = 0xFFFF
+
+
+def _freeze_metadata(value: Any) -> Any:
+    """Recursively freeze metadata so a frozen frame cannot be mutated indirectly."""
+    if isinstance(value, Mapping):
+        return MappingProxyType({key: _freeze_metadata(item) for key, item in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze_metadata(item) for item in value)
+    if isinstance(value, (set, frozenset)):
+        return frozenset(_freeze_metadata(item) for item in value)
+    return value
+
+
 class IQPolarity(str, Enum):
     NORMAL = "normal"
     INVERTED = "inverted"
@@ -37,10 +51,17 @@ class MediumFrame:
         )):
             raise ValueError("medium, phy_profile and representation are required")
         if not isinstance(self.data, tuple) or any(
-            not isinstance(v, int) or v < 0 for v in self.data
+            isinstance(v, bool) or not isinstance(v, int) or v < 0 for v in self.data
         ):
             raise ValueError("reference frame data must be a tuple of non-negative integers")
-        object.__setattr__(self, "metadata", MappingProxyType(dict(self.metadata)))
+        try:
+            polarity = IQPolarity(self.iq_polarity)
+        except ValueError as exc:
+            raise ValueError("unknown IQ polarity label") from exc
+        object.__setattr__(self, "iq_polarity", polarity)
+        if not isinstance(self.metadata, Mapping):
+            raise ValueError("metadata must be a mapping")
+        object.__setattr__(self, "metadata", _freeze_metadata(self.metadata))
 
 
 @dataclass(frozen=True)
@@ -58,7 +79,11 @@ class TransformationRecord:
 
     @property
     def hash_match(self) -> bool:
-        """Compares recorded digests; the caller must retain the original bytes."""
+        """Compare a frame-carried source-digest claim with recovered bytes.
+
+        This is a consistency check, not authenticated provenance: metadata travels
+        with the reference frame and can be replaced by its producer.
+        """
         return self.original_sha256 == self.recovered_sha256
 
 
@@ -73,11 +98,12 @@ class MediumAdapter(ABC):
 
 
 def _bytes_to_symbols(data: bytes, bits_per_symbol: int) -> tuple[int, ...]:
-    if not isinstance(data, bytes) or len(data) > 255:
-        raise ValueError("input must be bytes of length 0..255")
+    if not isinstance(data, bytes) or len(data) > MAX_ADAPTER_BYTES:
+        raise ValueError(f"input must be bytes of length 0..{MAX_ADAPTER_BYTES}")
     if not 1 <= bits_per_symbol <= 16:
         raise ValueError("bits_per_symbol must be 1..16")
-    framed = bytes((len(data),)) + data
+    # A uint16 length is required: a valid Layer 1 frame can be 12 + 255 = 267 bytes.
+    framed = len(data).to_bytes(2, "big") + data
     bit_count = len(framed) * 8
     symbol_count = (bit_count + bits_per_symbol - 1) // bits_per_symbol
     padded_count = symbol_count * bits_per_symbol
@@ -105,12 +131,12 @@ def _symbols_to_bytes(symbols: tuple[int, ...], bits_per_symbol: int) -> bytes:
     if pad_bits and value & ((1 << pad_bits) - 1):
         raise ValueError("non-zero trailing pad bits")
     raw = (value >> pad_bits).to_bytes(total_bits // 8, "big")
-    if not raw:
-        raise ValueError("missing length prefix")
-    expected = 1 + raw[0]
+    if len(raw) < 2:
+        raise ValueError("missing uint16 length prefix")
+    expected = 2 + int.from_bytes(raw[:2], "big")
     if len(raw) != expected:
         raise ValueError("symbol stream length does not match embedded byte length")
-    return raw[1:]
+    return raw[2:]
 
 
 class _RadixReferenceAdapter(MediumAdapter):
