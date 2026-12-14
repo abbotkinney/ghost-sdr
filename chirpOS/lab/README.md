@@ -38,6 +38,18 @@ From the repository root:
 python -m unittest chirpOS.lab.tests.test_registry chirpOS.lab.tests.test_decoders -v
 ```
 
+## Research interchange and reference vectors
+
+- `interchange.py` provides a version-1 archival observation/derivation model. It preserves original bytes, verifies SHA-256, and links derived outputs to their parent hashes. It is not a transport frame.
+- `tests/fixtures/reference_vectors.json` contains initial PCM, OpenChirp tone-index, Manchester, and four-slot PPM vectors. These are deliberately small and disclose their assumptions.
+- `tests/test_interchange.py` checks byte preservation, metadata, profile uncertainty, transformation provenance, and vector calculations.
+
+Run the complete lab tests from the repository root:
+
+```sh
+python -m unittest chirpOS.lab.tests.test_registry chirpOS.lab.tests.test_decoders chirpOS.lab.tests.test_interchange -v
+```
+
 ## Decoder flow
 
 1. Identify the input representation and physical/modem profile.
