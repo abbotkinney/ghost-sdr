@@ -46,8 +46,7 @@ of working device connectivity or radio operation.
 
 ## Current status
 
-This repository has been initialized with the architecture boundary only.
-The modules above are not yet implemented. Do not treat this README as evidence
+This repository now includes an executable, standard-library CHIRP profile registry and decoder-adapter interface. The full Ghost-SDR runtime, MCP servers and concrete radio decoder adapters remain unimplemented. Do not treat this README as evidence
 of working Nostr, Reticulum, Bluetooth mesh, Wi-Fi Aware mesh, RF, or offline
 messaging functionality.
 
