@@ -67,6 +67,10 @@ chirpOS should integrate with Ghost-SDR through the SDR-agent and adapter contra
 
 RP13 now has an independent Chirp Data Frame (CDF v1) profile for one-way binary data, plus a bounded fragment reassembler and a UDP reference adapter. chirpOS may expose the same packet interface for radio hardware, but CDF is not the Ghost-SDR identity or encrypted messaging protocol. The adapter contract is documented separately; no radio driver or hardware transmission is claimed as implemented.
 
+## CHIRP Laboratory
+
+See [CHIRP Laboratory MCP](docs/CHIRP-LAB-MCP.md) for the profile taxonomy and signal-processing pipeline. It keeps Ghost CHIRP, human-originated radio profiles, the user's two-byte machine CHIRP, RTT-Ping's RF frame, Chirp Bridge's 13-byte frame, and Reticulum/RNode as separate layers.
+
 ## Status
 
-**Architecture scaffold.** This document establishes scope and boundaries. The adapter runtime, hardware inventory, SDR agent, radio drivers, boot image, and update system are not yet implemented.
+**Architecture scaffold.** This document establishes scope and boundaries. The adapter runtime, hardware inventory, SDR agent, radio drivers, boot image, and update system are not yet implemented. The CHIRP Laboratory MCP is specified but not yet implemented.
