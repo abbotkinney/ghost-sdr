@@ -1,0 +1,22 @@
+name: CHIRP Laboratory tests
+
+on:
+  pull_request:
+    paths:
+      - "chirpOS/lab/**"
+      - ".github/workflows/chirp-lab.yml"
+  push:
+    branches:
+      - main
+      - "feat/chirp-*"
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run CHIRP Laboratory tests
+        run: python -m unittest chirpOS.lab.tests.test_registry chirpOS.lab.tests.test_decoders -v
