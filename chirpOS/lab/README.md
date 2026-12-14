@@ -6,7 +6,11 @@ language alone.
 
 ## Implemented foundations
 
-- Language-neutral Unicode symbol tables with explicit unknown-symbol handling.
+- Language-neutral Unicode symbol tables in encoding/symbols/; the previous
+  chirpOS.lab.symbols import remains compatible.
+- A common interchange record preserving original bytes, optional symbol sequence,
+  modem/profile identifiers, sample rate, signal metadata, transformation history,
+  evidence provenance, SHA-256 integrity, confidence, and unresolved hypotheses.
 - Receive-side Morse decoder for measured mark/space runs (not raw audio DSP).
 - AX.25 frame parser for already-demodulated bytes and KISS-unwrapped frames.
 - APRS text payload parser for validated AX.25 UI information fields.
@@ -17,6 +21,8 @@ language alone.
 
 ## Deliberate boundaries
 
+- The interchange record is an exchange/archive model, not a new radio wire format.
+- Original bytes remain authoritative; symbols are optional observations and never replace them.
 - Morse timing decode is not audio filtering, tone detection, or RF reception.
 - AX.25 parsing is not AFSK/GFSK demodulation; FCS is checked when requested.
 - APRS is parsed above AX.25, not treated as a waveform.
@@ -31,17 +37,21 @@ language alone.
 From the repository root:
 
 ```sh
-python -m unittest chirpOS.lab.tests.test_registry chirpOS.lab.tests.test_decoders -v
+python -m unittest chirpOS.lab.tests.test_registry chirpOS.lab.tests.test_decoders chirpOS.lab.tests.test_interchange -v
 ```
 
-## Decoder flow
+## Interchange flow
 
-1. Identify the input representation and physical/modem profile.
-2. Decode timing/audio/IQ with a profile-specific modem where applicable.
-3. Validate link framing (for example AX.25 FCS).
-4. Parse the application payload (for example APRS).
-5. Pass decoded text or structured fields to semantic interpretation with provenance.
-6. Preserve raw bytes, profile ID, validation status, timestamps and warnings.
+1. Preserve the exact original byte sequence and calculate SHA-256.
+2. Attach a modem ID and documented profile ID; do not infer either from language alone.
+3. Add a symbol sequence only when a decoder actually produced one.
+4. Record sample rate and signal metadata when known.
+5. Append each encoding/decoding transformation with its parameters and optional input/output hashes.
+6. Record evidence provenance, confidence, and unresolved hypotheses separately.
+7. Exchange the versioned record; each project may consume the fields it understands and retain the rest.
+
+The JSON-compatible interchange representation base64-encodes original bytes to avoid text corruption.
+It is not used as the constrained-link or radio packet format.
 
 ## Machine CHIRP
 
