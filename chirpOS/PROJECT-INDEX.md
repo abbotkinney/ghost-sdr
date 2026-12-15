@@ -2,6 +2,10 @@
 
 **Canonical home:** `chirpOS/` inside [Ghost-SDR](https://github.com/abbotkinney/ghost-sdr). Do not create a second `chirpOS` root or move these files into another project merely to make the tree look flatter.
 
+## Language intelligence direction
+
+The bidirectional human-language / CHIRP interpreter and generator are specified in [`docs/CHIRP-LANGUAGE-INTELLIGENCE.md`](docs/CHIRP-LANGUAGE-INTELLIGENCE.md). This is a design contract; no trained LLM is currently present. Existing RTT-Ping learning MCPs provide deterministic signal encoding, decoding, capture intake, discovery hypotheses, and synthetic challenge tools.
+
 ## What lives here
 
 | Path | Responsibility | Canonical? |
