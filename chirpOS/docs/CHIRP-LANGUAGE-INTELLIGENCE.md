@@ -1,8 +1,10 @@
 # CHIRP Language Intelligence: interpretation and generation architecture
 
 **Status:** design contract; no trained LLM is currently present in CHIRP OS.  
-**Canonical home:** `chirpOS/` in Ghost-SDR.  
-**Connected signal engine:** RTT-Ping `rf-engine/learning_mcp/`.
+**Dictionary and candidate research:** `abbotkinney/Dechirping`.  
+**Deterministic adapter and signal laboratory:** `chirpOS/` in Ghost-SDR.  
+**Connected signal engine:** RTT-Ping `rf-engine/learning_mcp/`.  
+**Evidence assessment:** Oscar (`abbotkinney/oscar-resolve`); Phonecian Supervisor remains the execution authority.
 
 ## Purpose
 
@@ -15,6 +17,8 @@ This is not one universal chirp format. It is a semantic and adapter layer over 
 
 ## Existing pieces (do not duplicate)
 
+- Dechirping owns the credited dictionary, candidate register, source attribution, and experiment evidence. Its unverified candidates remain first-class research records.
+- Oscar evaluates attribution, schema completeness, evidence references, and verification claims; it cannot promote model-generated claims to verified.
 - `lab/symbols.py`: canonical language-neutral symbol-table implementation.
 - `lab/adapters/`: existing Morse, packet, AX.25, APRS, Ghost and RTT-Ping adapters.
 - `lab/interchange.py`: immutable raw-observation and derivation/provenance records.
