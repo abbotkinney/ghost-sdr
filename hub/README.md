@@ -18,6 +18,16 @@ One hub, every Ghost transport, canonical RP-13 on all of them.
 - **Canoe:** a WebSocket client that sends `{"hello":…, "auth": token, "rp13": true}` gets bare
   13-byte RP-13 frames, which is what Canoe's Bell page speaks.
 
+## Make it real: two nodes, one command
+    pip install websockets
+    python two_nodes.py
+
+Starts node A and node B as two separate processes linked over TCP. B holds a file;
+a Canoe-style client on A rings B's sigil and verifies the bytes that come back. It then
+stays up: open Canoe Bell or TV on the same computer and connect to `ws://localhost:8765`
+with the printed token. To use two computers, run `ghost_hub_v3.py` on each and point
+`--peer` at the other over Tailscale or WireGuard.
+
 ## Run
     pip install websockets            # optional extras: cryptography, bless, rns
     python ghost_hub_v3.py --rp13-id 11 --ws-tx-token <24+ char token>
