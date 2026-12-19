@@ -61,3 +61,16 @@ Safe by default. What changed, and the flags:
 | Reassembly could be flooded or crash on a bad index | Index and count checked; at most 64 open messages, 8 per sender. |
 
 Tests: `python -m pytest test_hardening.py test_ghost_hub_v3.py` (19 pass). Not yet run on radio hardware.
+
+## Phone peer lane (2026-12-19)
+
+Phones are first-class mesh nodes, not clients. A phone on this lane gets the same dedup, TTL and relay
+rules as LoRa and hub links, receives every relayed frame, and relays too. Frames are byte-identical on
+every lane (only TTL drops per hop). Phones mesh with each other over Wi-Fi Aware; one gateway phone links
+up to the hub here.
+
+    python ghost_hub_v3.py --phone-key-file ~/.ghost-sdr/phone.key --phone-host <private-net IP>
+
+Default port 8770 (8765 stays for the browser WebSocket). Each phone proves the key; every frame carries
+an HMAC tag and a sequence number each way. Client: `phone-peer.js` (browser, Android WebView, Node 22).
+Tests: `test_phone_peer.py` runs real phone-peer.js in Node: phone A → hub A → LoRa + locked link → hub B → phone B.
