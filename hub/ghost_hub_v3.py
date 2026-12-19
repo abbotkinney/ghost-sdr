@@ -67,7 +67,7 @@ class WebSocketTransportV3(v2.WebSocketTransport):
                     except ValueError:
                         continue
                     if "hello" in m:
-                        self.clients[ws] = self.open_tx or (m.get("auth") in self.tx_tokens)
+                        self.clients[ws] = self._tx_ok(m.get("auth"))
                         if m.get("rp13"):
                             self.rp13_clients.add(ws)
                         await ws.send(json.dumps({"mode": "tx" if self.clients[ws] else "rx",
@@ -224,15 +224,18 @@ def main(argv=None):
     ap.add_argument("--bell-dir", help="answer Bell rings for the files in this folder")
     ap.add_argument("--beacon-secs", type=float, default=30.0)
     ap.add_argument("--no-rns", action="store_true"); ap.add_argument("--no-ble", action="store_true")
+    v2.add_hardening_args(ap)
     a = ap.parse_args(argv)
     if a.tcp_host in ("0.0.0.0", "::") or a.ws_host in ("0.0.0.0", "::"):
         raise SystemExit("Refusing to bind every interface. Use a private-network address.")
     if a.rp13_id is not None and not 1 <= a.rp13_id <= 0xFFFE:
         raise SystemExit("--rp13-id must be 1..65534")
-    if a.key_hex and v2.ChaCha20Poly1305 is None:
-        raise SystemExit("--key-hex needs the 'cryptography' package")
+    key = v2.load_channel_key(a)
+    if key and v2.ChaCha20Poly1305 is None:
+        raise SystemExit("a channel key needs the 'cryptography' package")
+    link_key = v2.read_secret_file(a.link_key_file, "link key") if a.link_key_file else None
 
-    hub = GhostHubV3(key=bytes.fromhex(a.key_hex) if a.key_hex else None, airtime_pct=a.airtime_pct,
+    hub = GhostHubV3(key=key, state_path=v2.state_file(a) if key else None, airtime_pct=a.airtime_pct,
                      rp13_id=a.rp13_id, bell_dir=a.bell_dir,
                      on_message=lambda s, d, b, pr: print(f"[MSG] {s:08x}->{d:08x} {b[:60]!r}"))
     hub.on_rp13.append(lambda fr, out: print(f"[RP13] {fr.hex()} {out.reason.value}"))
@@ -240,12 +243,15 @@ def main(argv=None):
     if a.radio_serial or a.radio_tcp:
         hub.add(v2.MeshtasticTransparentTransport(serial_port=a.radio_serial, tcp_host=a.radio_tcp, phy=phy))
     peers = [(p.rsplit(":", 1)[0], int(p.rsplit(":", 1)[1])) for p in a.peer]
-    hub.add(v2.TcpMeshTransport(a.tcp_port, peers, host=a.tcp_host))
+    try:
+        hub.add(v2.TcpMeshTransport(a.tcp_port, peers, host=a.tcp_host, link_key=link_key))
+    except ValueError as e:
+        raise SystemExit(str(e))
     if v2.websockets:
-        hub.add(WebSocketTransportV3(a.ws_host, a.ws_port, a.ws_tx_token, a.ws_open_tx))
+        hub.add(WebSocketTransportV3(a.ws_host, a.ws_port, a.ws_tx_token, a.ws_open_tx, origins=a.ws_origin))
     if not a.no_ble and v2.BlessServer:
-        hub.add(v2.BleTransport())
-    if not a.no_rns and v2.RNS:
+        hub.add(v2.BleTransport(allow_tx=a.ble_tx))
+    if a.rns and v2.RNS:
         hub.add(v2.ReticulumTransport())
 
     async def run():
