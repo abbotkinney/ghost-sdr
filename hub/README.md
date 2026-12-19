@@ -44,3 +44,20 @@ transparent mode.
 - RP-13 v1 is unauthenticated. Use FLAG_PRIVATE_ENC or RP-13E for anything private.
 - A transparent-mode radio talks to Ghost hubs only; stock Meshtastic nodes won't understand it.
 - Tested in software and over real local sockets. Not yet tested on radio hardware.
+
+## Hardening (2026-12-19)
+
+Safe by default. What changed, and the flags:
+
+| Risk | Now |
+|---|---|
+| Nonce reuse after a restart (AEAD counter started at random) | Counter blocks are reserved on disk before use (`--state-dir`, default `~/.ghost-sdr`, file mode 600). A restart always resumes above anything ever used. |
+| Replay after a restart | The replay window is saved and reloaded per key. |
+| Key on the command line (`--key-hex` shows in `ps`) | `--key-file` (must be chmod 600) or `GHOST_KEY_HEX`. `--key-hex` still works but warns. |
+| Hub-to-hub TCP had no auth | `--link-key-file` (32+ bytes, chmod 600): fresh nonces per link, HMAC-SHA256 tag and sequence number on every frame. Forged or replayed frames drop the link. A non-loopback bind refuses to start without it. |
+| Any website could open the local WebSocket | Origin allow-list: local pages and non-browser clients only, plus each `--ws-origin` (for the Canoe beta: `--ws-origin https://raw.githack.com`). Frames capped at 4 KB; tokens compared in constant time. |
+| Anyone in BLE range could write frames | BLE is receive-only unless `--ble-tx`. |
+| Reticulum PLAIN destination open to all | Off unless `--rns`. (`--no-rns` still accepted.) |
+| Reassembly could be flooded or crash on a bad index | Index and count checked; at most 64 open messages, 8 per sender. |
+
+Tests: `python -m pytest test_hardening.py test_ghost_hub_v3.py` (19 pass). Not yet run on radio hardware.

@@ -36,6 +36,9 @@ Status: tested in simulation only (see test_ghost_hub_v2.py). Not yet run
 against a real 2.8.3 node.
 """
 import argparse
+import hashlib
+import hmac
+import json
 import asyncio
 import collections
 import math
@@ -119,23 +122,71 @@ class GhostCrypto:
     """ChaCha20-Poly1305 with a shared 32-byte channel key."""
     OVERHEAD = 4 + 16
 
-    def __init__(self, key: bytes):
+    CTR_BLOCK = 1024          # counters reserved on disk before use, so a crash never reuses a nonce
+
+    def __init__(self, key: bytes, state_path=None):
         if ChaCha20Poly1305 is None:
             raise RuntimeError("pip install cryptography")
         if len(key) != 32:
             raise ValueError("key must be 32 bytes")
         self.aead = ChaCha20Poly1305(key)
-        self.ctr = int.from_bytes(os.urandom(3), "big")      # random start, then counts up
+        # State is per key: a different key gets its own counter and replay table.
+        self.state_path = state_path
+        self.key_tag = hashlib.sha256(b"ghost-state" + key).hexdigest()[:16]
         self.replay = {}                                       # src_id -> (highest, bitmap)
+        self.ctr, self.reserved = 0, 0
+        self._last_save = 0.0
+        if state_path:
+            self._load()
+        else:
+            # No state file: random start. Safe only for a single short-lived process; warn loudly.
+            self.ctr = int.from_bytes(os.urandom(3), "big")
+            self.reserved = 0xFFFFFFFF
+            print("[CRYPTO] warning: no --state-dir, so the nonce counter and replay window reset on restart")
+
+    def _load(self):
+        try:
+            with open(self.state_path) as f:
+                st = json.load(f)
+        except (OSError, ValueError):
+            st = {}
+        if st.get("key_tag") == self.key_tag:
+            self.ctr = self.reserved = int(st.get("reserved", 0))   # resume ABOVE everything ever reserved
+            self.replay = {int(k): (v[0], v[1]) for k, v in st.get("replay", {}).items()}
+        self._save(force=True)
+
+    def _save(self, force=False):
+        if not self.state_path:
+            return
+        now = time.monotonic()
+        if not force and now - self._last_save < 1.0:
+            return
+        self._last_save = now
+        tmp = self.state_path + ".tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            json.dump({"key_tag": self.key_tag, "reserved": self.reserved,
+                       "replay": {str(k): list(v) for k, v in self.replay.items()}}, f)
+            f.flush(); os.fsync(f.fileno())
+        os.replace(tmp, self.state_path)
+
+    def _next_ctr(self):
+        if self.ctr >= 0xFFFFFFFF:
+            raise RuntimeError("nonce counter exhausted for this key: rotate the channel key")
+        self.ctr += 1
+        if self.ctr > self.reserved:
+            self.reserved = min(self.ctr + self.CTR_BLOCK, 0xFFFFFFFF)
+            self._save(force=True)                               # on disk before the counter is used
+        return self.ctr
 
     @staticmethod
     def _aad(flags, mod_hint, src, dst):
         return struct.pack("!BBII", flags, mod_hint, src, dst)
 
     def seal(self, flags, mod_hint, src, dst, plaintext: bytes) -> bytes:
-        self.ctr = (self.ctr + 1) & 0xFFFFFFFF
-        nonce = struct.pack("!III", src, self.ctr, dst)
-        return struct.pack("!I", self.ctr) + self.aead.encrypt(
+        ctr = self._next_ctr()
+        nonce = struct.pack("!III", src, ctr, dst)
+        return struct.pack("!I", ctr) + self.aead.encrypt(
             nonce, plaintext, self._aad(flags, mod_hint, src, dst))
 
     def open(self, flags, mod_hint, src, dst, blob: bytes):
@@ -150,6 +201,7 @@ class GhostCrypto:
         except Exception:
             return None
         self._replay_mark(src, ctr)
+        self._save()
         return pt
 
     def _replay_ok(self, src, ctr):
@@ -194,6 +246,8 @@ def fragment(flags, mod, ttl, src, dst, body: bytes, mtu: int):
 
 
 class Reassembler:
+    MAX_OPEN, MAX_PER_SRC = 64, 8      # caps so a flood of first-fragments can't eat memory
+
     def __init__(self, timeout=60.0):
         self.timeout = timeout
         self.parts = {}
@@ -207,9 +261,18 @@ class Reassembler:
         if len(p["payload"]) < FRAG_HDR:
             return None
         msg_id, total = struct.unpack("!HB", p["payload"][:FRAG_HDR])
+        idx = p["mod_hint"] >> 4
+        if not 1 <= total <= 16 or idx >= total:
+            return None
         key = (p["src_id"], p["dst_id"], msg_id)
+        if key not in self.parts:
+            if len(self.parts) >= self.MAX_OPEN or \
+                    sum(1 for k in self.parts if k[0] == p["src_id"]) >= self.MAX_PER_SRC:
+                return None
         e = self.parts.setdefault(key, {"t": now, "total": total, "got": {}})
-        e["got"][p["mod_hint"] >> 4] = p["payload"][FRAG_HDR:]
+        if e["total"] != total:
+            return None
+        e["got"][idx] = p["payload"][FRAG_HDR:]
         if len(e["got"]) == e["total"]:
             del self.parts[key]
             return b"".join(e["got"][i] for i in range(e["total"]))
@@ -448,25 +511,60 @@ class TcpMeshTransport(Transport):
     """Hub-to-hub links (LA <-> Chicago), length-prefixed frames, as in v1."""
     name = "tcp"
 
-    def __init__(self, port=9009, peers=(), host="127.0.0.1"):
-        # Default: this machine only. The hub-to-hub link has no auth of its own, so
-        # reach remote hubs over a private network (WireGuard/Tailscale/SSH), not the open internet.
+    MAX_FRAME = 512
+    TAG = 12
+
+    def __init__(self, port=9009, peers=(), host="127.0.0.1", link_key=None):
+        # Default: this machine only. With link_key set, every link is authenticated: each side sends a
+        # fresh 16-byte nonce, and every frame carries HMAC-SHA256(key, peer_nonce | seq | frame)[:12]
+        # with a per-link sequence number, so frames can't be forged, replayed or moved to another link.
+        # Without link_key the link is open, so it may only bind loopback.
+        if link_key is None and host not in ("127.0.0.1", "localhost", "::1"):
+            raise ValueError("a non-loopback hub link needs a link key (--link-key-file)")
+        if link_key is not None and len(link_key) < 32:
+            raise ValueError("link key must be at least 32 bytes")
         self.host, self.port, self.peers, self.writers = host, port, list(peers), set()
+        self.link_key = link_key
+        self.links = {}                    # writer -> {"peer_nonce", "tx_seq", "my_nonce", "rx_seq"}
+
+    def _tag(self, nonce, seq, frame):
+        return hmac.new(self.link_key, nonce + struct.pack("!Q", seq) + frame, hashlib.sha256).digest()[:self.TAG]
 
     async def start(self):
         await asyncio.start_server(self._handle, self.host, self.port)
         asyncio.create_task(self._dial())
 
     async def _handle(self, reader, writer):
-        self.writers.add(writer)
         try:
+            st = None
+            if self.link_key:
+                my_nonce = os.urandom(16)
+                writer.write(my_nonce); await writer.drain()
+                peer_nonce = await asyncio.wait_for(reader.readexactly(16), 10)
+                st = {"peer_nonce": peer_nonce, "my_nonce": my_nonce, "tx_seq": 0, "rx_seq": 0}
+                self.links[writer] = st
+            self.writers.add(writer)
             while True:
                 n = struct.unpack("!H", await reader.readexactly(2))[0]
-                self.deliver(await reader.readexactly(n), link=writer)
+                if n > self.MAX_FRAME + self.TAG:
+                    break                                        # oversize: drop the link
+                body = await reader.readexactly(n)
+                if st is not None:
+                    if n < self.TAG:
+                        break
+                    frame, tag = body[:-self.TAG], body[-self.TAG:]
+                    st["rx_seq"] += 1
+                    if not hmac.compare_digest(tag, self._tag(st["my_nonce"], st["rx_seq"], frame)):
+                        if self.hub:
+                            self.hub.stats["tcp_auth_fail"] += 1
+                        break                                    # forged or replayed: drop the link
+                    body = frame
+                self.deliver(body, link=writer)
         except Exception:
             pass
         finally:
             self.writers.discard(writer)
+            self.links.pop(writer, None)
             writer.close()
 
     async def _dial(self):
@@ -485,12 +583,20 @@ class TcpMeshTransport(Transport):
             await asyncio.sleep(10)
 
     async def send(self, frame: bytes, exclude=None):
-        pkt = struct.pack("!H", len(frame)) + frame
+        if len(frame) > self.MAX_FRAME:
+            return
         for w in list(self.writers):
             if w is exclude:
                 continue
+            body = frame
+            st = self.links.get(w)
+            if self.link_key:
+                if st is None:
+                    continue
+                st["tx_seq"] += 1
+                body = frame + self._tag(st["peer_nonce"], st["tx_seq"], frame)
             try:
-                w.write(pkt)
+                w.write(struct.pack("!H", len(body)) + body)
                 await w.drain()
             except Exception:
                 self.writers.discard(w)
@@ -506,13 +612,46 @@ class WebSocketTransport(Transport):
     """
     name = "ws"
 
-    def __init__(self, host="localhost", port=8765, tx_tokens=(), open_tx=False):
+    LOCAL_ORIGINS = [None, "http://localhost", "https://localhost", "http://127.0.0.1", "https://127.0.0.1"]
+
+    def __init__(self, host="localhost", port=8765, tx_tokens=(), open_tx=False, origins=()):
         self.host, self.port = host, port
-        self.tx_tokens, self.open_tx = set(tx_tokens), open_tx
+        self.tx_tokens, self.open_tx = [t for t in tx_tokens if t], open_tx
+        # Origin allow-list: stops any random website in your browser from reading or driving the hub
+        # (DNS rebinding / cross-site WebSocket). Local pages and non-browser clients are always allowed.
+        self.origins = self.LOCAL_ORIGINS + [o.rstrip("/") for o in origins]
         self.clients = {}                       # ws -> may transmit
 
+    def _tx_ok(self, token):
+        if self.open_tx:
+            return True
+        if not isinstance(token, str) or not token:
+            return False
+        return any(hmac.compare_digest(token.encode(), t.encode()) for t in self.tx_tokens)
+
+    def _origin_ok(self, origin):
+        if origin is None:
+            return True
+        o = origin.rstrip("/")
+        for allowed in self.origins:
+            if allowed is None:
+                continue
+            if o == allowed or (allowed.startswith(("http://localhost", "https://localhost", "http://127.0.0.1",
+                                                   "https://127.0.0.1")) and o.startswith(allowed + ":")):
+                return True
+        return False
+
     async def start(self):
-        await websockets.serve(self._handler, self.host, self.port)
+        async def gate(ws):
+            origin = getattr(getattr(ws, "request", None), "headers", {}).get("Origin") \
+                if hasattr(ws, "request") else getattr(ws, "request_headers", {}).get("Origin")
+            if not self._origin_ok(origin):
+                if self.hub:
+                    self.hub.stats["ws_origin_denied"] += 1
+                await ws.close(1008, "origin not allowed")
+                return
+            await self._handler(ws)
+        await websockets.serve(gate, self.host, self.port, max_size=4096)
 
     async def _handler(self, ws):
         import json
@@ -525,7 +664,7 @@ class WebSocketTransport(Transport):
                     except ValueError:
                         continue
                     if "hello" in m:
-                        self.clients[ws] = self.open_tx or (m.get("auth") in self.tx_tokens)
+                        self.clients[ws] = self._tx_ok(m.get("auth"))
                         await ws.send(json.dumps({"mode": "tx" if self.clients[ws] else "rx"}))
                 elif self.hub:
                     if self.clients.get(ws):
@@ -543,10 +682,21 @@ class WebSocketTransport(Transport):
 
 
 class BleTransport(Transport):
+    """BLE is receive-only by default: anyone in range can write to a GATT characteristic,
+    so writes are ignored unless allow_tx is set (--ble-tx)."""
     name = "ble"
 
-    def __init__(self):
+    def __init__(self, allow_tx=False):
         self.server = None
+        self.allow_tx = allow_tx
+
+    def _write(self, value):
+        if not self.hub:
+            return
+        if not self.allow_tx or len(value) > 512:
+            self.hub.stats["ble_tx_denied"] += 1
+            return
+        self.hub.originate(bytes(value), source=self)
 
     async def start(self):
         if not BlessServer:
@@ -554,7 +704,7 @@ class BleTransport(Transport):
             return
         try:
             self.server = BlessServer(name="GhostSDR-Node")
-            self.server.write_request_func = lambda c, v, **k: self.hub.originate(bytes(v), source=self)
+            self.server.write_request_func = lambda c, v, **k: self._write(v)
             await self.server.add_new_service(NUS_SERVICE_UUID)
             await self.server.add_new_characteristic(
                 NUS_SERVICE_UUID, NUS_TX_CHAR_UUID,
@@ -610,9 +760,9 @@ class ReticulumTransport(Transport):
 # ==========================================
 class GhostHubV2:
     def __init__(self, node_id=None, key=None, airtime_pct=10.0,
-                 slot=0.05, window_slots=8, dedup_secs=600.0, on_message=None):
+                 slot=0.05, window_slots=8, dedup_secs=600.0, on_message=None, state_path=None):
         self.node_id = node_id or random.getrandbits(32)
-        self.crypto = GhostCrypto(key) if key else None
+        self.crypto = GhostCrypto(key, state_path=state_path) if key else None
         self.transports = []
         self.seen = {}                      # dedup key -> time
         self.dedup_secs = dedup_secs
@@ -759,6 +909,53 @@ class GhostHubV2:
         self.on_message(p["src_id"], p["dst_id"], body, private)
 
 
+def read_secret_file(path, what, min_len=32):
+    """Read a key file that only its owner can read. Accepts raw bytes or hex text."""
+    st = os.stat(path)
+    if st.st_mode & 0o077:
+        raise SystemExit(f"{what} file {path} is readable by others: chmod 600 it")
+    raw = open(path, "rb").read().strip()
+    try:
+        val = bytes.fromhex(raw.decode())
+    except (UnicodeDecodeError, ValueError):
+        val = raw
+    if len(val) < min_len:
+        raise SystemExit(f"{what} must be at least {min_len} bytes")
+    return val
+
+
+def load_channel_key(a):
+    """--key-file (preferred), GHOST_KEY_HEX env, or --key-hex (deprecated: visible in ps and shell history)."""
+    if getattr(a, "key_file", None):
+        k = read_secret_file(a.key_file, "channel key")
+    elif os.environ.get("GHOST_KEY_HEX"):
+        k = bytes.fromhex(os.environ["GHOST_KEY_HEX"])
+    elif getattr(a, "key_hex", None):
+        print("[CRYPTO] warning: --key-hex shows the key to every user on this machine; use --key-file")
+        k = bytes.fromhex(a.key_hex)
+    else:
+        return None
+    if len(k) != 32:
+        raise SystemExit("channel key must be exactly 32 bytes")
+    return k
+
+
+def state_file(a):
+    d = os.path.expanduser(getattr(a, "state_dir", None) or "~/.ghost-sdr")
+    os.makedirs(d, mode=0o700, exist_ok=True)
+    return os.path.join(d, "crypto-state.json")
+
+
+def add_hardening_args(ap):
+    ap.add_argument("--key-file", help="file holding the 32-byte channel key (chmod 600)")
+    ap.add_argument("--state-dir", help="where the nonce counter and replay window live (default ~/.ghost-sdr)")
+    ap.add_argument("--link-key-file", help="shared key (32+ bytes, chmod 600) that authenticates hub-to-hub links")
+    ap.add_argument("--ws-origin", action="append", default=[],
+                    help="web page origin allowed to use the hub, e.g. https://raw.githack.com (repeatable)")
+    ap.add_argument("--ble-tx", action="store_true", help="let BLE writes transmit (default receive-only)")
+    ap.add_argument("--rns", action="store_true", help="turn on Reticulum (default off: PLAIN destination is open)")
+
+
 def main():
     ap = argparse.ArgumentParser(description="Ghost-SDR hub v2")
     ap.add_argument("--radio-serial", help="USB serial port of a Meshtastic 2.8.3+ node")
@@ -775,25 +972,31 @@ def main():
     ap.add_argument("--ws-tx-token", action="append", default=[],
                     help="token a browser must present to transmit (repeatable); without one, browsers are receive-only")
     ap.add_argument("--ws-open-tx", action="store_true", help="let any local browser transmit (v1 behaviour)")
-    ap.add_argument("--no-rns", action="store_true")
+    ap.add_argument("--no-rns", action="store_true", help="(kept for old scripts; Reticulum is now off unless --rns)")
     ap.add_argument("--no-ble", action="store_true")
+    add_hardening_args(ap)
     a = ap.parse_args()
+    key = load_channel_key(a)
+    link_key = read_secret_file(a.link_key_file, "link key") if a.link_key_file else None
 
-    hub = GhostHubV2(key=bytes.fromhex(a.key_hex) if a.key_hex else None, airtime_pct=a.airtime_pct,
+    hub = GhostHubV2(key=key, airtime_pct=a.airtime_pct, state_path=state_file(a) if key else None,
                      on_message=lambda s, d, b, pr: print(f"[MSG] {s:08x}->{d:08x} "
                                                           f"{'private ' if pr else ''}{b[:60]!r}"))
     phy = {k: v for k, v in (("spread_factor", a.sf), ("bandwidth", a.bw), ("coding_rate", a.cr)) if v}
     if a.radio_serial or a.radio_tcp:
         hub.add(MeshtasticTransparentTransport(serial_port=a.radio_serial, tcp_host=a.radio_tcp, phy=phy))
     peers = [(p.rsplit(":", 1)[0], int(p.rsplit(":", 1)[1])) for p in a.peer]
-    if a.tcp_host in ("0.0.0.0", "::"):
-        raise SystemExit("Refusing --tcp-host 0.0.0.0: the hub link is unauthenticated. Bind a private-network IP instead.")
-    hub.add(TcpMeshTransport(a.tcp_port, peers, host=a.tcp_host))
+    if a.tcp_host in ("0.0.0.0", "::") or a.ws_host in ("0.0.0.0", "::"):
+        raise SystemExit("Refusing to bind every interface. Bind a private-network IP instead.")
+    try:
+        hub.add(TcpMeshTransport(a.tcp_port, peers, host=a.tcp_host, link_key=link_key))
+    except ValueError as e:
+        raise SystemExit(str(e))
     if websockets:
-        hub.add(WebSocketTransport(a.ws_host, a.ws_port, a.ws_tx_token, a.ws_open_tx))
+        hub.add(WebSocketTransport(a.ws_host, a.ws_port, a.ws_tx_token, a.ws_open_tx, origins=a.ws_origin))
     if not a.no_ble:
-        hub.add(BleTransport())
-    if not a.no_rns:
+        hub.add(BleTransport(allow_tx=a.ble_tx))
+    if a.rns:
         hub.add(ReticulumTransport())
 
     async def run():
