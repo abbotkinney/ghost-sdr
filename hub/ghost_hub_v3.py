@@ -253,6 +253,7 @@ def main(argv=None):
         hub.add(v2.BleTransport(allow_tx=a.ble_tx))
     if a.rns and v2.RNS:
         hub.add(v2.ReticulumTransport())
+    v2.add_phone_lane(hub, a)
 
     async def run():
         await hub.start()

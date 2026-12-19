@@ -681,6 +681,85 @@ class WebSocketTransport(Transport):
             await asyncio.gather(*(c.send(frame) for c in list(self.clients)), return_exceptions=True)
 
 
+class PhonePeerTransport(Transport):
+    """Phones as first-class mesh nodes, not clients.
+
+    A phone on this lane is a peer like a radio or a hub link: its frames go through the same
+    dedup, TTL and relay rules, and it receives every relayed frame so it can relay too. Frames
+    cross the lane byte for byte (only the TTL byte changes per hop, as on every lane), so the
+    same frame has the same dedup key on LoRa, TCP and the phone. Relay on this lane is
+    immediate and deterministic (no random contention: it is not a shared channel).
+
+    Each phone proves it holds the phone link key, then every frame is tagged:
+      hub  -> phone  {"ghost_peer": 1, "nonce": hex16}
+      phone-> hub    {"ghost_peer": 1, "nonce": hex16, "node": u32}
+      then binary messages: frame || HMAC-SHA256(key, receiver_nonce | seq_be64 | frame)[:12]
+    with a separate counting seq each way. A bad tag closes the phone's link.
+    """
+    name = "phone"
+    TAG = 12
+
+    def __init__(self, host="127.0.0.1", port=8770, link_key=None, origins=()):
+        if link_key is None or len(link_key) < 32:
+            raise ValueError("the phone lane needs a link key of 32+ bytes (--phone-key-file)")
+        self.host, self.port, self.link_key = host, port, link_key
+        self.gate = WebSocketTransport(origins=origins)       # same Origin allow-list rules
+        self.peers = {}                                         # ws -> state
+
+    def _tag(self, nonce, seq, frame):
+        return hmac.new(self.link_key, nonce + struct.pack("!Q", seq) + frame, hashlib.sha256).digest()[:self.TAG]
+
+    async def start(self):
+        await websockets.serve(self._handler, self.host, self.port, max_size=1024)
+
+    async def _handler(self, ws):
+        origin = getattr(getattr(ws, "request", None), "headers", {}).get("Origin") \
+            if hasattr(ws, "request") else getattr(ws, "request_headers", {}).get("Origin")
+        if not self.gate._origin_ok(origin):
+            await ws.close(1008, "origin not allowed")
+            return
+        my_nonce = os.urandom(16)
+        try:
+            await ws.send(json.dumps({"ghost_peer": 1, "nonce": my_nonce.hex()}))
+            hello = json.loads(await asyncio.wait_for(ws.recv(), 10))
+            peer_nonce = bytes.fromhex(hello["nonce"])
+            if hello.get("ghost_peer") != 1 or len(peer_nonce) != 16:
+                raise ValueError
+            st = {"my_nonce": my_nonce, "peer_nonce": peer_nonce, "rx": 0, "tx": 0, "node": int(hello.get("node", 0))}
+        except Exception:
+            await ws.close(1002, "bad hello")
+            return
+        self.peers[ws] = st
+        if self.hub:
+            self.hub.stats["phone_peers"] += 1
+        try:
+            async for msg in ws:
+                if not isinstance(msg, (bytes, bytearray)) or len(msg) < self.TAG + HEADER_SIZE:
+                    break
+                frame, tag = bytes(msg[:-self.TAG]), bytes(msg[-self.TAG:])
+                st["rx"] += 1
+                if not hmac.compare_digest(tag, self._tag(st["my_nonce"], st["rx"], frame)):
+                    if self.hub:
+                        self.hub.stats["phone_auth_fail"] += 1
+                    break
+                self.deliver(frame, link=ws)
+        except Exception:
+            pass
+        finally:
+            self.peers.pop(ws, None)
+            await ws.close()
+
+    async def send(self, frame: bytes, exclude=None):
+        for ws, st in list(self.peers.items()):
+            if ws is exclude:
+                continue
+            st["tx"] += 1
+            try:
+                await ws.send(frame + self._tag(st["peer_nonce"], st["tx"], frame))
+            except Exception:
+                self.peers.pop(ws, None)
+
+
 class BleTransport(Transport):
     """BLE is receive-only by default: anyone in range can write to a GATT characteristic,
     so writes are ignored unless allow_tx is set (--ble-tx)."""
@@ -865,7 +944,7 @@ class GhostHubV2:
         for c in self.transports:            # internet links relay at once
             if c is t or c.is_radio or c.name in ("ws", "ble"):
                 continue
-            if c.name == "tcp":
+            if c.name in ("tcp", "phone"):
                 self._send(c, relayed, exclude=meta.get("link"))
             else:
                 self._send(c, relayed)
@@ -954,6 +1033,20 @@ def add_hardening_args(ap):
                     help="web page origin allowed to use the hub, e.g. https://raw.githack.com (repeatable)")
     ap.add_argument("--ble-tx", action="store_true", help="let BLE writes transmit (default receive-only)")
     ap.add_argument("--rns", action="store_true", help="turn on Reticulum (default off: PLAIN destination is open)")
+    ap.add_argument("--phone-key-file", help="shared key (32+ bytes, chmod 600) for phones as mesh peers; turns the phone lane on")
+    ap.add_argument("--phone-port", type=int, default=8770, help="phone peer lane port (default 8770)")
+    ap.add_argument("--phone-host", default="127.0.0.1", help="phone lane bind address (a private-network IP to reach phones)")
+
+
+def add_phone_lane(hub, a):
+    if not getattr(a, "phone_key_file", None):
+        return
+    if a.phone_host in ("0.0.0.0", "::"):
+        raise SystemExit("Refusing to bind every interface. Use a private-network address.")
+    if not websockets:
+        raise SystemExit("the phone lane needs the 'websockets' package")
+    hub.add(PhonePeerTransport(a.phone_host, a.phone_port,
+                               read_secret_file(a.phone_key_file, "phone key"), origins=a.ws_origin))
 
 
 def main():
@@ -998,6 +1091,7 @@ def main():
         hub.add(BleTransport(allow_tx=a.ble_tx))
     if a.rns:
         hub.add(ReticulumTransport())
+    add_phone_lane(hub, a)
 
     async def run():
         await hub.start()
