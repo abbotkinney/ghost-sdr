@@ -62,3 +62,18 @@ def test_track_c_client_rejects_profile_guessing_and_non_13_byte_frames(tmp_path
         assert False, "frame length must be exact"
     except ValueError:
         pass
+
+
+def test_missing_track_c_socket_fails_closed_without_in_process_fallback():
+    from types import SimpleNamespace
+    from ghost_hub_v3_track_c import _rp13_local_via_track_c
+
+    hub = SimpleNamespace(
+        _track_c_rp13=None,
+        stats={"rp13_runtime_unavailable": 0},
+        on_rp13=[],
+        responder=None,
+    )
+    result = _rp13_local_via_track_c(hub, bytes.fromhex("01000000000000000000000000"))
+    assert result is None
+    assert hub.stats["rp13_runtime_unavailable"] == 1
