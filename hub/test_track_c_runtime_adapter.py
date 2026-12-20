@@ -66,7 +66,14 @@ def test_track_c_client_rejects_profile_guessing_and_non_13_byte_frames(tmp_path
 
 def test_missing_track_c_socket_fails_closed_without_in_process_fallback():
     from types import SimpleNamespace
+    import ghost_hub_v3 as ghost_hub
+    original_init = ghost_hub.GhostHubV3.__init__
+    original_local = ghost_hub.GhostHubV3._rp13_local
     from ghost_hub_v3_track_c import _rp13_local_via_track_c
+    # Importing the opt-in launcher installs class hooks; restore them here so
+    # this unit test cannot contaminate the ordinary in-process regression suite.
+    ghost_hub.GhostHubV3.__init__ = original_init
+    ghost_hub.GhostHubV3._rp13_local = original_local
 
     hub = SimpleNamespace(
         _track_c_rp13=None,
