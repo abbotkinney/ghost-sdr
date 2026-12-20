@@ -19,10 +19,21 @@ TCP, WebSocket, Meshtastic, BLE, Reticulum, relay, TTL, and dedup code remains i
 Bell's application responder remains in Ghost and receives the same frame after the
 Track C decision.
 
-## Run
+## Run the two-node Canoe/Bell test through Track C
 
-Start the Track C runtime service first (it creates `/run/lweb/rp13.sock`), then
-start each Ghost node with this launcher instead of `ghost_hub_v3.py`:
+Start the Track C runtime service first, then run the existing two-node harness through
+the Track C launcher:
+
+```sh
+python3 two_nodes_track_c.py --runtime-socket /run/lweb/rp13.sock --once
+```
+
+The harness still starts the existing Node A, Node B, and Canoe-style client as separate
+processes. Only the child hub executable is substituted with `ghost_hub_v3_track_c.py`.
+Omit `--once` to leave the demo running for Canoe.
+
+For manual operation, start each Ghost node with this launcher instead of
+`ghost_hub_v3.py`:
 
 ```sh
 python3 ghost_hub_v3_track_c.py --runtime-socket /run/lweb/rp13.sock \
