@@ -1,0 +1,55 @@
+name: Track C Ghost two-node integration
+on:
+  push:
+    branches: [feature/track-c-rp13-runtime-bridge]
+  pull_request:
+    branches: [fix/hub-hardening]
+    paths:
+      - "hub/**"
+      - ".github/workflows/track-c-integration.yml"
+jobs:
+  two-node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/checkout@v4
+        with:
+          repository: abbotkinney/hark-lweb
+          ref: track-c-wire-node-runtime-v0.1
+          path: hark-lweb
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Ghost hub dependencies
+        run: python -m pip install -r hub/requirements.txt
+      - name: Prepare isolated runtime state and anchors
+        run: |
+          printf '0000000000000000\n' > /tmp/anchors.hex
+          mkdir -p /tmp/lweb-a /tmp/lweb-b
+      - name: Start two canonical Track C runtimes
+        env:
+          PYTHONPATH: ${{ github.workspace }}/hark-lweb/tracks/track-c/runtime
+        run: |
+          python hark-lweb/tracks/track-c/runtime/server.py --socket /tmp/lweb-a/rp13.sock --anchors /tmp/anchors.hex > /tmp/runtime-a.log 2>&1 &
+          echo $! > /tmp/runtime-a.pid
+          python hark-lweb/tracks/track-c/runtime/server.py --socket /tmp/lweb-b/rp13.sock --anchors /tmp/anchors.hex > /tmp/runtime-b.log 2>&1 &
+          echo $! > /tmp/runtime-b.pid
+          for i in $(seq 1 50); do
+            if test -S /tmp/lweb-a/rp13.sock && test -S /tmp/lweb-b/rp13.sock; then exit 0; fi
+            sleep 0.1
+          done
+          cat /tmp/runtime-a.log /tmp/runtime-b.log
+          exit 1
+      - name: Run two-node Canoe/Bell exchange through Track C
+        run: python hub/two_nodes_track_c.py --runtime-socket-a /tmp/lweb-a/rp13.sock --runtime-socket-b /tmp/lweb-b/rp13.sock --once
+      - name: Run adapter and existing Ghost regression tests
+        run: python -m pytest -q hub/test_track_c_runtime_adapter.py hub/test_ghost_hub_v3.py hub/test_hardening.py
+      - name: Stop Track C runtimes
+        if: always()
+        run: |
+          for f in /tmp/runtime-a.pid /tmp/runtime-b.pid; do
+            if test -f "$f"; then kill "$(cat "$f")" 2>/dev/null || true; fi
+          done

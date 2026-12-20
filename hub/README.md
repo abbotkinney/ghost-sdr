@@ -15,7 +15,7 @@ One hub, every Ghost transport, canonical RP-13 on all of them.
 - **chirpOS:** `ChirpOSPacketTransport` bridges any chirpOS packet transport
   (`max_packet_size`, `send_packet`, `receive_packet`, per chirpOS/adapters/packet-transport-contract.md).
   One Ghost frame = one packet, bytes untouched, and transmit stays OFF unless `allow_tx=True`.
-- **Canoe:** a WebSocket client that sends `{"hello":…, "auth": token, "rp13": true}` gets bare
+- **Canoe:** a WebSocket client that sends `{"hello":…,"auth":token,"rp13":true}` gets bare
   13-byte RP-13 frames, which is what Canoe's Bell page speaks.
 
 ## Make it real: two nodes, one command
@@ -37,6 +37,16 @@ with the printed token. To use two computers, run `ghost_hub_v3.py` on each and 
 Then open Canoe → Bell → Connect to hub (`ws://localhost:8765` on the same phone, or `wss://`
 through your private network). Add `--radio-serial /dev/ttyACM0` for a Meshtastic node in
 transparent mode.
+
+## Track C runtime integration (opt-in)
+
+The separate `ghost_hub_v3_track_c.py` launcher redirects the existing `_rp13_local()`
+admission hook to the Track C runtime over its LWR1/LWS1 Unix socket. Ghost's transports,
+outer envelope, relay, TTL/dedup, Canoe, Bell and the 13-byte RP13 v1 frame remain in place.
+Start Track C first, then use `python ghost_hub_v3_track_c.py --runtime-socket /run/lweb/rp13.sock`
+with the normal Ghost Hub arguments. It fails closed if the runtime is unavailable and does
+not assert a peer identity. See [TRACK_C_INTEGRATION.md](TRACK_C_INTEGRATION.md) for the
+deployment boundary and full two-node command pair.
 
 ## Boundaries
 - Loopback binds by default; `0.0.0.0` is refused. Hub-to-hub TCP has no auth of its own:
