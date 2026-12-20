@@ -21,11 +21,13 @@ Track C decision.
 
 ## Run the two-node Canoe/Bell test through Track C
 
-Start the Track C runtime service first, then run the existing two-node harness through
-the Track C launcher:
+Start two isolated Track C runtime instances first (one per Ghost node):
 
 ```sh
-python3 two_nodes_track_c.py --runtime-socket /run/lweb/rp13.sock --once
+sudo systemctl daemon-reload
+sudo systemctl start lweb-rp13-runtime@a.service lweb-rp13-runtime@b.service
+python3 two_nodes_track_c.py --runtime-socket-a /run/lweb-a/rp13.sock \\
+  --runtime-socket-b /run/lweb-b/rp13.sock --once
 ```
 
 The harness still starts the existing Node A, Node B, and Canoe-style client as separate
@@ -44,9 +46,9 @@ python3 ghost_hub_v3_track_c.py --runtime-socket /run/lweb/rp13.sock \
   --bell-dir ./share --no-rns --no-ble
 ```
 
-The Track C socket must be accessible to the Ghost process. Use the same runtime
-socket for both nodes only when they are intentionally sharing one admission/state
-domain; use separate runtime instances when nodes require isolated state.
+Each Track C socket must be accessible to its corresponding Ghost process. Keep the two
+runtime instances isolated: Bell uses page 1 on each node, so one shared admission state
+would make those page IDs ambiguous.
 
 ## Current boundaries
 
