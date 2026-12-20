@@ -30,7 +30,11 @@ def _init_with_runtime(self, *args, **kwargs):
 def _rp13_local_via_track_c(self, frame: bytes):
     client = getattr(self, "_track_c_rp13", None)
     if client is None:
-        return _original_rp13_local(self, frame)
+        # Missing configuration is a hard failure. Never bypass Track C and
+        # silently run the in-process StateEngine instead.
+        self.stats["rp13_runtime_unavailable"] += 1
+        print("[RP13][TRACK-C-DROP] runtime socket not configured; no local fallback", flush=True)
+        return
     self.stats["rp13_rx"] += 1
     try:
         outcome = client.process_frame(
